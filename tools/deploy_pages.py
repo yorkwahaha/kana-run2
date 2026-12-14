@@ -5,7 +5,9 @@ Night Station build is kept under /legacy/. The assembled staging tree in
 build/pages-deploy is committed to the gh-pages branch and force-pushed.
 """
 import argparse
+import os
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -41,7 +43,14 @@ def main() -> int:
         run(["cmd", "/c", "export-web.bat"], cwd=ROOT)
 
     if STAGE.exists():
-        shutil.rmtree(STAGE)
+        # Git objects are read-only on Windows; force-writable then retry.
+        def _force(func, path, _exc):
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+        try:
+            shutil.rmtree(STAGE, onexc=_force)
+        except TypeError:  # Python < 3.12 fallback
+            shutil.rmtree(STAGE, onerror=lambda f, p, e: (os.chmod(p, stat.S_IWRITE), f(p))[1])
     STAGE.mkdir(parents=True)
     copy_build(REBUILD_WEB, STAGE)
     copy_build(LEGACY_WEB, STAGE / "legacy")
