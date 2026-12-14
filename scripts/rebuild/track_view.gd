@@ -119,9 +119,17 @@ func _draw() -> void:
 			var broken_lane: int = impact.selected_lane if route.quick and impact.ok else -1
 			_draw_gate(hit_gate, _depth(maxf(-passed, -2.0)), false, opacity * (1.0 - smoothstep(0.15, 0.36, impact_age)), broken_lane)
 	_draw_speed_lines()
+	# Layering: the gate plane sits behind the runner (his feet are closer
+	# to the camera than the contact line), so the whole gate draws first.
+	# Only the glyph of the tablet in the runner's own lane is redrawn over
+	# him afterwards, keeping it readable without the stone pressing on him.
+	if not arrived:
+		var gate_depth := _depth(gate.distance_m - distance_m)
+		_draw_gate(gate, gate_depth, false)
 	_draw_runner()
 	if not arrived:
-		_draw_gate(gate, _depth(gate.distance_m - distance_m), false)
+		var runner_lane := clampi(int(round(route.lane)), 0, 2)
+		_draw_gate_glyph(gate, runner_lane, _depth(gate.distance_m - distance_m), 1.0, false)
 	_draw_impact()
 	_draw_wrong_flash()
 	_draw_top_shade()
@@ -504,16 +512,25 @@ func _draw_gate(gate: Dictionary, depth: float, preview: bool, opacity := 1.0, b
 		for lamp_x in [x1t + notch * 1.15, x2t - notch * 1.15]:
 			draw_circle(Vector2(lamp_x, y1 + notch * 1.35), lamp_r * 1.9, Color(color, opacity * 0.18), true, -1.0, true)
 			draw_circle(Vector2(lamp_x, y1 + notch * 1.35), lamp_r, Color(color, opacity * (0.55 if preview else 0.95)), true, -1.0, true)
-		var font := KANA_FONT
-		var font_size := roundi(minf(gate_h * 0.63, gate_w * 0.77))
-		var kana: String = gate.choices[i]
-		var metrics := font.get_string_size(kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		while metrics.x > gate_w * 0.86 and font_size > 8:
-			font_size -= 2
-			metrics = font.get_string_size(kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		var baseline := Vector2(x - metrics.x * 0.5, y1 + gate_h * 0.50 + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
-		draw_string(font, baseline + Vector2(font_size * 0.045, font_size * 0.05), kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(INK, opacity * 0.55))
-		draw_string(font, baseline, kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(PAPER, opacity * (0.78 if preview else 1.0)))
+		_draw_gate_glyph(gate, i, depth, opacity, preview, gate_w, gate_h, base)
+
+func _draw_gate_glyph(gate: Dictionary, i: int, depth: float, opacity: float, preview: bool, gate_w := -1.0, gate_h := -1.0, base := -1.0) -> void:
+	if gate_w < 0.0:
+		gate_w = _lane_width * 0.92 * depth
+		gate_h = minf(_short * 0.168, (_contact - _horizon) * 0.346) * depth
+		base = _mark(0, depth).y
+	var x := _mark(float(i - 1), depth).x
+	var y1 := base - gate_h
+	var font := KANA_FONT
+	var font_size := roundi(minf(gate_h * 0.63, gate_w * 0.77))
+	var kana: String = gate.choices[i]
+	var metrics := font.get_string_size(kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	while metrics.x > gate_w * 0.86 and font_size > 8:
+		font_size -= 2
+		metrics = font.get_string_size(kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var baseline := Vector2(x - metrics.x * 0.5, y1 + gate_h * 0.50 + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
+	draw_string(font, baseline + Vector2(font_size * 0.045, font_size * 0.05), kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(INK, opacity * 0.55))
+	draw_string(font, baseline, kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(PAPER, opacity * (0.78 if preview else 1.0)))
 
 func _draw_runner() -> void:
 	var x := _mark(route.lane - 1.0, 1.0).x
