@@ -260,6 +260,17 @@ func check_quick_journey() -> void:
 		game._cycle_bgm()
 	check(game.bgm_override == -1 and game.bgm_button.text.contains("AUTO"),
 		"BGM cycle wraps back to the automatic station track")
+	await process_frame
+	await process_frame
+	click(game.lang_button)
+	await process_frame
+	await process_frame
+	check(game.lang == 1 and game.lang_button.text.contains("EN"), "settings switch the interface to English")
+	click(game.lang_button)
+	await process_frame
+	await process_frame
+	check(game.lang == 2 and game.lang_button.text.contains("日本語"), "settings switch the interface to Japanese")
+	await snapshot("22-settings-ja")
 	key(KEY_ESCAPE, true)
 	key(KEY_ESCAPE, false)
 	check(not game.settings_overlay.visible, "Escape closes settings without leaving the title")
@@ -415,6 +426,17 @@ func check_quick_journey() -> void:
 	game.records.set_value("clear", "quick_0", 100)
 	game._show_title()
 	check(not game.station_chips[1].disabled, "an A-or-better clear unlocks the next station")
+	await process_frame
+	await process_frame
+	click(game.title_settings_button)
+	await process_frame
+	await process_frame
+	click(game.lang_button)
+	await process_frame
+	await process_frame
+	check(game.lang == 0, "language cycles back to Traditional Chinese")
+	key(KEY_ESCAPE, true)
+	key(KEY_ESCAPE, false)
 
 func steer(destination: int) -> void:
 	while game.route.target_lane != destination:

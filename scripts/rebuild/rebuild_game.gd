@@ -153,6 +153,77 @@ const MISSION_POOL := [
 	{"id": "runs3", "text": "CLEAR x3", "key": "runs", "target": 3, "reward": 50},
 ]
 const BGM_NAMES := ["PLATFORM", "VIADUCT", "MARKET", "HARBOR", "SLOPE", "ATELIER", "BAMBOO", "TERRACE", "FOG", "TERMINUS", "HOSHI", "DASH", "HIT", "RYU"]
+## zh / en / ja. Keys are the exact source strings used at call sites.
+const TR := {
+	"暫停": ["暫停", "PAUSE", "一時停止"], "PAUSE": ["PAUSE", "PAUSE", "一時停止"],
+	"RESUME": ["RESUME", "RESUME", "再開"], "RETRY": ["RETRY", "RETRY", "リトライ"],
+	"SETTINGS": ["SETTINGS", "SETTINGS", "設定"], "HOME": ["HOME", "HOME", "ホーム"],
+	"BACK": ["BACK", "BACK", "もどる"], "CURRICULUM": ["CURRICULUM", "CURRICULUM", "カリキュラム"],
+	"ROMAJI": ["ROMAJI", "ROMAJI", "ローマ字"], "ENDLESS": ["ENDLESS", "ENDLESS", "エンドレス"],
+	"WEAKNESS": ["WEAKNESS", "WEAKNESS", "弱点"], "AURA SHOP": ["AURA SHOP", "AURA SHOP", "オーラショップ"],
+	"DAILY MISSIONS": ["DAILY MISSIONS", "DAILY MISSIONS", "デイリーミッション"],
+	"重聽   E": ["重聽 · E", "REPLAY · E", "リプレイ · E"], "按住提速": ["按住提速", "HOLD BOOST", "ブースト長押し"],
+	"試玩版 · 答題紀錄只存在此裝置": ["試玩版 · 答題紀錄只存在此裝置", "PLAYTEST · LOG STAYS ON THIS DEVICE", "試玩版 · ログはこの端末のみ"],
+	"匯出上次試玩紀錄": ["匯出上次試玩紀錄", "EXPORT LAST LOG", "前回のログを書き出す"],
+	"匯出試玩紀錄": ["匯出試玩紀錄", "EXPORT LOG", "ログを書き出す"],
+	"試玩紀錄可在主畫面再次匯出": ["試玩紀錄可在主畫面再次匯出", "EXPORT FROM TITLE ANYTIME", "タイトル画面から書き出し可能"],
+	"試玩紀錄暫時無法匯出": ["試玩紀錄暫時無法匯出", "EXPORT FAILED", "書き出し失敗"],
+	"平假名": ["平假名", "HIRAGANA", "ひらがな"], "片假名": ["片假名", "KATAKANA", "カタカナ"],
+	"拗音・平": ["拗音・平", "YON · H", "拗音・平"], "拗音・片": ["拗音・片", "YON · K", "拗音・片"],
+	"月白": ["月白", "MOON", "月白"], "琥珀": ["琥珀", "AMBER", "琥珀"], "薄荷": ["薄荷", "MINT", "ミント"],
+	"緋紅": ["緋紅", "CORAL", "緋紅"], "紫電": ["紫電", "VIOLET", "紫電"],
+	"進站練跑": ["進站練跑", "WARM-UP", "ウォームアップ"], "高架分流": ["高架分流", "PREVIEW", "予告"],
+	"末班快線": ["末班快線", "LOOK & LISTEN", "見て聞く"], "雙聲閘門": ["雙聲閘門", "DUO GATES", "デュオゲート"],
+	"聽到哪個音，就跑向同一個字": ["聽到哪個音，就跑向同一個字", "RUN TO THE MATCHING KANA", "おととおなじかなへ"],
+	"看遠一排，準備下一次換線": ["看遠一排，準備下一次換線", "NEXT GATE AHEAD", "つぎのゲートをみる"],
+	"先看字，聽到音再選線": ["先看字，聽到音再選線", "LOOK, THEN LISTEN", "みてからきく"],
+	"聽兩個音，依序穿過兩道門": ["聽兩個音，依序穿過兩道門", "TWO SOUNDS, TWO GATES", "2つのおとを順番に"],
+	"快線開跑": ["快線開跑", "QUICK START", "クイックスタート"],
+	"這個音再聽一次": ["這個音再聽一次", "LISTEN AGAIN", "もういちどきく"],
+	"聽音換線": ["聽音換線", "LISTEN · MOVE", "きいてうごく"],
+	"先看三個字": ["先看三個字", "LOOK FIRST", "まずみる"],
+	"聽到音，切到同一個字": ["聽到音，切到同一個字", "MATCH THE SOUND", "おとにあわせる"],
+	"記得第二聲嗎？": ["記得第二聲嗎？", "SECOND SOUND?", "2つめのおと？"],
+	"最後一組，準備衝線": ["最後一組，準備衝線", "FINAL PAIR", "さいごのペア"],
+	"%d 連擊": ["%d 連擊", "%d COMBO", "%d コンボ"],
+	"剩餘命數 %d": ["剩餘命數 %d", "LIVES %d", "ライフ %d"],
+	"完美切換": ["完美切換", "PERFECT", "パーフェクト"], "超速命中": ["超速命中", "RUSH", "ラッシュ"],
+	"連擊提速": ["連擊提速", "COMBO UP", "コンボアップ"], "回擊": ["回擊", "REVIEW", "復習"],
+	"快線": ["快線", "QUICK", "クイック"], "命中": ["命中", "HIT", "ヒット"],
+	"撞到 %s · 正解 %s": ["撞到 %s · 正解 %s", "GOT %s · ANS %s", "%s · 正解 %s"],
+	"漏接 · 正解 %s": ["漏接 · 正解 %s", "MISS · ANS %s", "ミス · 正解 %s"],
+	"護盾 · 正解 %s": ["護盾 · 正解 %s", "SHIELD · ANS %s", "シールド · 正解 %s"],
+	"超速中": ["超速中", "RUSHING", "ラッシュ中"], "超速 Q": ["超速 Q", "RUSH Q", "ラッシュ Q"],
+	"護盾已啟用": ["護盾已啟用", "SHIELD ON", "シールド作動"], "護盾 F": ["護盾 F", "SHIELD F", "シールド F"],
+	"快線中": ["快線中", "BOOSTING", "ブースト中"], "提速未開放": ["提速未開放", "BOOST LOCKED", "ブースト不可"],
+	"COMBO x%d": ["COMBO x%d", "COMBO x%d", "コンボ x%d"],
+	"MUTE · ON": ["MUTE · ON", "MUTE · ON", "ミュート · ON"], "MUTE · OFF": ["MUTE · OFF", "MUTE · OFF", "ミュート · OFF"],
+	"VIBRATION · ON": ["VIBRATION · ON", "VIBRATION · ON", "振動 · ON"], "VIBRATION · OFF": ["VIBRATION · OFF", "VIBRATION · OFF", "振動 · OFF"],
+	"REDUCED MOTION · ON": ["REDUCED MOTION · ON", "REDUCED MOTION · ON", "モーション低減 · ON"],
+	"REDUCED MOTION · OFF": ["REDUCED MOTION · OFF", "REDUCED MOTION · OFF", "モーション低減 · OFF"],
+	"MUSIC  %+d dB": ["MUSIC  %+d dB", "MUSIC  %+d dB", "おんがく  %+d dB"],
+	"SFX  %+d dB": ["SFX  %+d dB", "SFX  %+d dB", "効果音  %+d dB"],
+	"BGM · AUTO": ["BGM · AUTO", "BGM · AUTO", "BGM · 自動"],
+	"BEST %d": ["BEST %d", "BEST %d", "ベスト %d"], "NEW BEST %d": ["NEW BEST %d", "NEW BEST %d", "NEW BEST %d"],
+	"+%d COIN · EXP +%d": ["+%d COIN · EXP +%d", "+%d COIN · EXP +%d", "+%d コイン · EXP +%d"],
+	"ACC %d%% · COMBO %d · PERFECT %d\n%d:%02d · MISS %d · SPRINT %d": ["ACC %d%% · COMBO %d · PERFECT %d\n%d:%02d · MISS %d · SPRINT %d", "ACC %d%% · COMBO %d · PERFECT %d\n%d:%02d · MISS %d · SPRINT %d", "正答率 %d%% · コンボ %d · パーフェクト %d\n%d:%02d · ミス %d · スプリント %d"],
+	"MISSION %s · +%d": ["MISSION %s · +%d COIN", "MISSION %s · +%d COIN", "ミッション %s · +%d コイン"],
+	"ACH %s · +50 COIN": ["ACH %s · +50 COIN", "ACH %s · +50 COIN", "ACH %s · +50 コイン"],
+	"LV UP %d · +100": ["LV UP %d · +100", "LV UP %d · +100", "レベルUP %d · +100"],
+	"DAILY +150 COIN · STREAK %d": ["DAILY +150 COIN · STREAK %d", "DAILY +150 COIN · STREAK %d", "デイリー +150 コイン · れんぞく %d"],
+	"Lv.%d · EXP %d · COIN %d · STREAK %d · DAILY %s": ["Lv.%d · EXP %d · COIN %d · STREAK %d · DAILY %s", "Lv.%d · EXP %d · COIN %d · STREAK %d · DAILY %s", "Lv.%d · EXP %d · コイン %d · れんぞく %d · デイリー %s"],
+	"%s  %s · +%d COIN": ["%s  %s · +%d COIN", "%s  %s · +%d COIN", "%s  %s · +%d コイン"],
+	"Lv.%d · COIN %d · BEST %d · DAILY %s": ["Lv.%d · COIN %d · BEST %d · DAILY %s", "Lv.%d · COIN %d · BEST %d · DAILY %s", "Lv.%d · コイン %d · ベスト %d · デイリー %s"],
+	"Lv.%d · COIN %d · DAILY %s": ["Lv.%d · COIN %d · DAILY %s", "Lv.%d · COIN %d · DAILY %s", "Lv.%d · コイン %d · デイリー %s"],
+	"QUICK · あ行 20": ["QUICK · あ行 20", "QUICK · あ行 20", "クイック · あ行 20"],
+	"TRAINING · あ行 60": ["TRAINING · あ行 60", "TRAINING · あ行 60", "トレーニング · あ行 60"],
+	"TRAINING · か行": ["TRAINING · か行", "TRAINING · か行", "トレーニング · か行"],
+	"START · あ行": ["START · あ行", "START · あ行", "スタート · あ行"],
+	"QUICK · ": ["QUICK · ", "QUICK · ", "クイック · "],
+	"%s QUICK": ["%s QUICK", "%s QUICK", "%s クイック"], "%s ROMAJI": ["%s ROMAJI", "%s ROMAJI", "%s ローマ字"],
+	"LISTEN · MOVE · MATCH": ["LISTEN · MOVE · MATCH", "LISTEN · MOVE · MATCH", "きく · うごく · あわせる"],
+	"← → MOVE · E REPLAY · SPACE BOOST": ["← → MOVE · E REPLAY · SPACE BOOST", "← → MOVE · E REPLAY · SPACE BOOST", "← → 移動 · E リプレイ · SPACE ブースト"],
+}
 const INK := TrackView.INK
 const PAPER := TrackView.PAPER
 const MINT := TrackView.MINT
@@ -247,6 +318,8 @@ var settings_sliders: Array[HSlider] = []
 var settings_return: Control
 var bgm_button: Button
 var bgm_override := -1
+var lang_button: Button
+var lang := 0
 var title_buttons: Array[Button] = []
 var next_button: Button
 var retry_button: Button
@@ -290,6 +363,7 @@ func _ready() -> void:
 	muted = bool(records.get_value("settings", "muted", false))
 	haptics_enabled = bool(records.get_value("settings", "haptics", true))
 	bgm_override = clampi(int(records.get_value("settings", "bgm_index", -1)), -1, BGM_NAMES.size() - 1)
+	lang = clampi(int(records.get_value("settings", "lang", 0)), 0, 2)
 	_load_mastery()
 	_load_daily()
 	track = TrackView.new()
@@ -342,9 +416,18 @@ func _box(parent: Control, separated := 14) -> VBoxContainer:
 	parent.add_child(box)
 	return box
 
+func _tr(text: String) -> String:
+	var entry: Array = TR.get(text, [])
+	return str(entry[lang]) if entry.size() > lang else text
+
+func _trf(template: String, args: Array) -> String:
+	return _tr(template) % args
+
 func _label(parent: Control, text: String, units: float, color := PAPER) -> Label:
 	var label := Label.new()
-	label.text = text
+	label.text = _tr(text)
+	if TR.has(text):
+		label.set_meta("src", text)
 	label.add_theme_font_override("font", FONT)
 	label.add_theme_color_override("font_color", color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -379,7 +462,9 @@ func _style(fill: Color, color: Color, margin: float, focus := false) -> StyleBo
 
 func _button(parent: Control, text: String, action: Callable, primary := false) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = _tr(text)
+	if TR.has(text):
+		b.set_meta("src", text)
 	b.add_theme_font_override("font", FONT)
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -419,6 +504,8 @@ func _build_title() -> void:
 	eyebrow.add_theme_constant_override("shadow_offset_y", 3)
 	eyebrow.add_theme_color_override("font_shadow_color", Color(INK, 0.75))
 	var game_title := _label(title_copy, "末班快線", 112)
+	game_title.text = "末班快線"
+	game_title.remove_meta("src")
 	game_title.add_theme_constant_override("shadow_offset_x", 5)
 	game_title.add_theme_constant_override("shadow_offset_y", 5)
 	game_title.add_theme_color_override("font_shadow_color", Color(INK, 0.85))
@@ -716,7 +803,7 @@ func _check_daily_missions() -> Array[String]:
 		if int(daily.get(mission.key, 0)) >= int(mission.target):
 			rewarded.append(mission.id)
 			_add_coins(int(mission.reward))
-			lines.append("MISSION %s · +%d" % [mission.text, int(mission.reward)])
+			lines.append(_trf("MISSION %s · +%d", [mission.text, int(mission.reward)]))
 	daily.rewarded = rewarded
 	return lines
 
@@ -748,7 +835,7 @@ func _check_achievements() -> Array[String]:
 		if not unlocked.has(def.id) and _achievement_met(def.id):
 			unlocked.append(def.id)
 			_add_coins(50)
-			lines.append("ACH %s · +50 COIN" % def.name)
+			lines.append(_trf("ACH %s · +50 COIN", [def.name]))
 	if playtest == null:
 		records.set_value("achievements", "data", JSON.stringify(unlocked))
 	return lines
@@ -799,12 +886,15 @@ func _build_settings() -> void:
 		if haptics_enabled:
 			_buzz(40))
 	settings_motion_button = _button(box, "", _toggle_motion)
+	lang_button = _button(box, "", _cycle_language)
 	bgm_button = _button(box, "", _cycle_bgm)
 	_button(box, "BACK", _close_settings, true)
 	settings_overlay.hide()
 	_sync_settings_labels()
 	_update_motion_text()
 	_apply_bgm_text()
+	if lang_button != null:
+		lang_button.text = "LANGUAGE · " + ["繁中", "EN", "日本語"][lang]
 
 func _open_settings(return_to: Control) -> void:
 	settings_return = return_to
@@ -878,18 +968,18 @@ func _open_curriculum(return_to: Control) -> void:
 	_load_daily()
 	_select_tier(curriculum_tier)
 	var xp := _stat("xp")
-	curriculum_stats_label.text = "Lv.%d · EXP %d · COIN %d · STREAK %d · DAILY %s" % [
-		_level_for_xp(xp), xp, _coins(), _stat("daily_streak"), ROUTE_KANA[_today_station()]]
+	curriculum_stats_label.text = _trf("Lv.%d · EXP %d · COIN %d · STREAK %d · DAILY %s", [
+		_level_for_xp(xp), xp, _coins(), _stat("daily_streak"), ROUTE_KANA[_today_station()]])
 	var mission_lines: Array[String] = ["DAILY MISSIONS"]
 	for mission in _missions_for_today():
 		var progress := int(daily.get(mission.key, 0))
 		var state := "OK" if progress >= int(mission.target) else "%d/%d" % [progress, int(mission.target)]
-		mission_lines.append("%s  %s · +%d" % [mission.text, state, int(mission.reward)])
+		mission_lines.append(_trf("%s  %s · +%d COIN", [mission.text, state, int(mission.reward)]))
 	mission_label.text = "\n".join(mission_lines)
 	for i in shop_buttons.size():
 		var owned := bool(records.get_value("shop", "owned_%d" % i, i == 0))
 		var equipped := int(records.get_value("shop", "aura_index", 0)) == i
-		shop_buttons[i].text = AURAS[i].name if equipped else (AURAS[i].name if owned else "%s %d" % [AURAS[i].name, int(AURAS[i].cost)])
+		shop_buttons[i].text = _tr(AURAS[i].name) if equipped or owned else "%s %d" % [_tr(AURAS[i].name), int(AURAS[i].cost)]
 		shop_buttons[i].disabled = equipped
 
 func _close_curriculum() -> void:
@@ -952,9 +1042,9 @@ func _apply_mute() -> void:
 	if AudioServer.get_bus_count() > 0:
 		AudioServer.set_bus_mute(0, muted)
 	if mute_button != null:
-		mute_button.text = "MUTE · ON" if muted else "MUTE · OFF"
+		mute_button.text = _tr("MUTE · ON") if muted else _tr("MUTE · OFF")
 	if haptics_button != null:
-		haptics_button.text = "VIBRATION · ON" if haptics_enabled else "VIBRATION · OFF"
+		haptics_button.text = _tr("VIBRATION · ON") if haptics_enabled else _tr("VIBRATION · OFF")
 
 func _buzz(ms: int) -> void:
 	if haptics_enabled:
@@ -969,6 +1059,7 @@ func _save_settings() -> void:
 	records.set_value("settings", "haptics", haptics_enabled)
 	records.set_value("settings", "reduced_motion", reduced_motion)
 	records.set_value("settings", "bgm_index", bgm_override)
+	records.set_value("settings", "lang", lang)
 	records.save(records_path)
 
 func _bgm_stream(section: int) -> AudioStream:
@@ -982,7 +1073,7 @@ func _bgm_stream(section: int) -> AudioStream:
 
 func _apply_bgm_text() -> void:
 	if bgm_button != null:
-		bgm_button.text = "BGM · AUTO" if bgm_override < 0 else "BGM · %02d %s" % [bgm_override + 1, BGM_NAMES[bgm_override]]
+		bgm_button.text = _tr("BGM · AUTO") if bgm_override < 0 else "BGM · %02d %s" % [bgm_override + 1, BGM_NAMES[bgm_override]]
 
 func _cycle_bgm() -> void:
 	bgm_override += 1
@@ -1004,11 +1095,47 @@ func _cycle_bgm() -> void:
 		music.play()
 		music.stream_paused = state == State.PAUSED
 
+func _apply_language() -> void:
+	for label in labels:
+		if label.has_meta("src"):
+			label.text = _tr(str(label.get_meta("src")))
+	for button in buttons:
+		if button.has_meta("src"):
+			button.text = _tr(str(button.get_meta("src")))
+	if lang_button != null:
+		lang_button.text = "LANGUAGE · " + ["繁中", "EN", "日本語"][lang]
+	if open_quick_next_button != null:
+		open_quick_next_button.text = _tr("QUICK · ") + ROUTE_KANA[_unlocked_quick()]
+	_update_title_best()
+	_update_motion_text()
+	_apply_mute()
+	_sync_settings_labels()
+	_apply_bgm_text()
+	if curriculum_overlay != null and curriculum_overlay.visible:
+		_open_curriculum(curriculum_return)
+	if state == State.RUNNING or state == State.PAUSED:
+		_update_hud()
+
+func _cycle_language() -> void:
+	lang = (lang + 1) % 3
+	_apply_language()
+	_save_settings()
+
+func _update_title_best() -> void:
+	if playtest != null or title_best_label == null:
+		return
+	var total := 0
+	for station in ROUTE_KANA.size():
+		var best := int(records.get_value("best", QUICK_RECORD % station, -1))
+		if best > 0:
+			total += best
+	title_best_label.text = _trf("Lv.%d · COIN %d · BEST %d · DAILY %s", [_level_for_xp(_stat("xp")), _coins(), total, ROUTE_KANA[_today_station()].left(1)]) if total > 0 else _trf("Lv.%d · COIN %d · DAILY %s", [_level_for_xp(_stat("xp")), _coins(), ROUTE_KANA[_today_station()].left(1)])
+
 func _sync_settings_labels() -> void:
 	if music_value_label != null:
-		music_value_label.text = "MUSIC  %+d dB" % int(round(music_offset_db))
+		music_value_label.text = _trf("MUSIC  %+d dB", [int(round(music_offset_db))])
 	if sfx_value_label != null:
-		sfx_value_label.text = "SFX  %+d dB" % int(round(sfx_offset_db))
+		sfx_value_label.text = _trf("SFX  %+d dB", [int(round(sfx_offset_db))])
 	_apply_mute()
 
 func _rect(control: Control, left: float, top: float, right: float, bottom: float) -> void:
@@ -1141,19 +1268,14 @@ func _show_title() -> void:
 	var unlocked := _unlocked_quick()
 	next_choices.visible = records.has_section_key("best", "route_0") or unlocked > 0
 	if quick_button != null:
-		open_quick_next_button.text = "QUICK · " + ROUTE_KANA[unlocked]
+		open_quick_next_button.text = _tr("QUICK · ") + ROUTE_KANA[unlocked]
 		quick_button.grab_focus()
 	else:
 		start_button.grab_focus()
 	if playtest == null:
-		var total := 0
-		for station in ROUTE_KANA.size():
-			var best := int(records.get_value("best", QUICK_RECORD % station, -1))
-			if best > 0:
-				total += best
-			if station < station_chips.size():
-				station_chips[station].disabled = not _quick_unlocked(station)
-		title_best_label.text = "Lv.%d · COIN %d · BEST %d · DAILY %s" % [_level_for_xp(_stat("xp")), _coins(), total, ROUTE_KANA[_today_station()].left(1)] if total > 0 else "Lv.%d · COIN %d · DAILY %s" % [_level_for_xp(_stat("xp")), _coins(), ROUTE_KANA[_today_station()].left(1)]
+		for station in station_chips.size():
+			station_chips[station].disabled = not _quick_unlocked(station)
+		_update_title_best()
 		var title_music := _bgm_stream(0).duplicate() as AudioStreamOggVorbis
 		title_music.loop = true
 		music.stream = title_music
@@ -1240,7 +1362,7 @@ func _toggle_motion() -> void:
 	_update_motion_text()
 
 func _update_motion_text() -> void:
-	var text := "REDUCED MOTION · ON" if reduced_motion else "REDUCED MOTION · OFF"
+	var text := _tr("REDUCED MOTION · ON") if reduced_motion else _tr("REDUCED MOTION · OFF")
 	if motion_button != null:
 		motion_button.text = text
 	if settings_motion_button != null:
@@ -1281,7 +1403,7 @@ func _section_changed(section: int) -> void:
 	music.volume_db = -28.0 + music_offset_db
 	music.play()
 	if section > 0:
-		_show_banner(Route.SECTIONS[section].name, TrackView.PHASE_COLORS[section])
+		_show_banner(_tr(str(Route.SECTIONS[section].name)), TrackView.PHASE_COLORS[section])
 
 func _show_banner(text: String, color: Color) -> void:
 	if banner_label == null:
@@ -1375,7 +1497,7 @@ func _answer(answer: Dictionary) -> void:
 		if answer.surge:
 			chime.pitch_scale = 1.0 + route.combo_tier * 0.1
 			chime.play()
-			_show_banner("連擊 x%d" % (route.combo_tier + 1), AMBER)
+			_show_banner(_trf("COMBO x%d", [route.combo_tier + 1]), AMBER)
 	_play_sfx(stream, volume, pitch)
 	if answer.get("skill_ready", false):
 		_play_sfx(READY_TICK, -12.0, 1.45)
@@ -1396,12 +1518,12 @@ func _play_pending_correction() -> void:
 func _update_hud() -> void:
 	var gate: Dictionary = route.current()
 	var def: Dictionary = Route.SECTIONS[gate.section]
-	section_label.text = "快線開跑" if route.quick and gate.section == 0 else def.name
-	var mode_suffix := "無盡" if route.endless else ("羅馬音" if route.romaji_mode else ("快線" if route.quick else ""))
+	section_label.text = _tr("快線開跑") if route.quick and gate.section == 0 else _tr(str(def.name))
+	var mode_suffix := " ENDLESS" if route.endless else (" ROMAJI" if route.romaji_mode else (" QUICK" if route.quick else ""))
 	var row: String = ROUTE_KANA[route.route_id] + mode_suffix
 	reading_label.text = "%s   %02d / %02d" % [row, route.index + 1, route.gates.size()]
 	score_label.text = str(route.score)
-	streak_label.text = "%d 連擊" % route.combo if route.combo > 1 else ROUTE_NAMES[route.route_id]
+	streak_label.text = _trf("%d 連擊", [route.combo]) if route.combo > 1 else ROUTE_NAMES[route.route_id]
 	guide_label.visible = gate.guide or gate.mode in [Route.DUO_FIRST, Route.DUO_SECOND]
 	if gate.guide:
 		guide_label.text = "%s   %s" % [gate.kana, Route.ROMAJI[gate.kana]]
@@ -1414,28 +1536,28 @@ func _update_hud() -> void:
 	streak_label.add_theme_color_override("font_color", CORAL if route.fever_active else (AMBER if route.combo_tier > 0 else FAINT))
 	lives_label.visible = route.endless
 	if route.endless:
-		lives_label.text = "剩餘命數 %d" % route.lives
+		lives_label.text = _trf("剩餘命數 %d", [route.lives])
 	if gate.review:
-		instruction.text = "這個音再聽一次"
+		instruction.text = _tr("這個音再聽一次")
 	elif route.quick and gate.section == 0:
-		instruction.text = "聽音換線"
+		instruction.text = _tr("聽音換線")
 	elif gate.mode == Route.LOOK:
-		instruction.text = "先看三個字" if route.progress < 0.27 else "聽到音，切到同一個字"
+		instruction.text = _tr("先看三個字") if route.progress < 0.27 else _tr("聽到音，切到同一個字")
 	elif gate.mode == Route.DUO_SECOND:
-		instruction.text = "記得第二聲嗎？"
+		instruction.text = _tr("記得第二聲嗎？")
 	elif gate.mode == Route.DUO_FIRST and route.gates.size() - route.index == 2:
-		instruction.text = "最後一組，準備衝線"
+		instruction.text = _tr("最後一組，準備衝線")
 	else:
-		instruction.text = def.cue
+		instruction.text = _tr(str(def.cue))
 	var latest: Dictionary = track.impact
 	feedback.visible = track.impact_age < (1.0 if latest.get("ok", true) else 2.15) and not latest.is_empty()
 	if feedback.visible:
 		var ok: bool = latest.ok
-		var praise := "完美切換" if latest.get("perfect", false) else "超速命中" if latest.rush else "連擊提速" if latest.surge else ("回擊" if latest.review else ("快線" if latest.sprint else "命中"))
+		var praise := _tr("完美切換") if latest.get("perfect", false) else _tr("超速命中") if latest.rush else _tr("連擊提速") if latest.surge else (_tr("回擊") if latest.review else (_tr("快線") if latest.sprint else _tr("命中")))
 		feedback.text = "%s   +%d" % [praise, latest.points] if ok else (
-			"撞到 %s   正解 %s" % [latest.selected, latest.kana] if not latest.selected.is_empty() else "漏接   正解 %s" % latest.kana)
+			_trf("撞到 %s · 正解 %s", [latest.selected, latest.kana]) if not latest.selected.is_empty() else _trf("漏接 · 正解 %s", [latest.kana]))
 		if latest.guarded:
-			feedback.text = "護盾擋下   正解 %s" % latest.kana
+			feedback.text = _trf("護盾 · 正解 %s", [latest.kana])
 		feedback.add_theme_color_override("font_color", AMBER if latest.surge or latest.rush or latest.get("perfect", false) else (MINT if ok or latest.guarded else CORAL))
 	if not route.gates.is_empty() and progress_fill != null:
 		var fraction := clampf((float(route.index) + route.progress) / float(route.gates.size()), 0.0, 1.0)
@@ -1446,8 +1568,8 @@ func _update_hud() -> void:
 		var charge := "   %d/%d" % [route.skill_charge, Route.SKILL_CAPACITY]
 		rush_button.disabled = not route.can_use_skill(Route.Skill.RUSH)
 		shield_button.disabled = not route.can_use_skill(Route.Skill.SHIELD)
-		rush_button.text = "超速中" if route.rush_active else "超速 Q" + charge
-		shield_button.text = "護盾已啟用" if route.shield_armed else "護盾 F" + charge
+		rush_button.text = _tr("超速中") if route.rush_active else _tr("超速 Q") + charge
+		shield_button.text = _tr("護盾已啟用") if route.shield_armed else _tr("護盾 F") + charge
 		rush_button.add_theme_color_override("font_disabled_color", AMBER if route.rush_active else FAINT)
 		shield_button.add_theme_color_override("font_disabled_color", MINT if route.shield_armed else FAINT)
 		var pulse := 0.84 + 0.16 * sin(float(Time.get_ticks_msec()) / 130.0)
@@ -1456,8 +1578,8 @@ func _update_hud() -> void:
 		for i in charge_pips.size():
 			charge_pips[i].color = AMBER if i < route.skill_charge else Color("28464e")
 	sprint_button.disabled = not route.can_sprint()
-	sprint_button.text = "快線中" if route.sprinting else ("提速未開放" if sprint_button.disabled else "按住提速")
-	pause_button.text = "暫停"
+	sprint_button.text = _tr("快線中") if route.sprinting else (_tr("提速未開放") if sprint_button.disabled else _tr("按住提速"))
+	pause_button.text = _tr("暫停")
 
 func _finish_run() -> void:
 	if playtest != null:
@@ -1515,7 +1637,7 @@ func _finish_run() -> void:
 	_add_stat("xp", xp_gain)
 	if _level_for_xp(_stat("xp")) > old_level:
 		_add_coins(100)
-		reward_lines.append("LV UP %d · +100" % _level_for_xp(_stat("xp")))
+		reward_lines.append(_trf("LV UP %d · +100", [_level_for_xp(_stat("xp"))]))
 	if was_today_station and str(daily.get("daily_done", "")) != _today_string():
 		var last_daily := str(records.get_value("stats", "last_daily", ""))
 		var streak := _stat("daily_streak") + 1 if last_daily == _today_string(1) else 1
@@ -1523,24 +1645,24 @@ func _finish_run() -> void:
 		records.set_value("stats", "daily_streak", streak)
 		daily.daily_done = _today_string()
 		_add_coins(150)
-		reward_lines.append("DAILY +150 COIN · STREAK %d" % streak)
+		reward_lines.append(_trf("DAILY +150 COIN · STREAK %d", [streak]))
 	reward_lines.append_array(_check_daily_missions())
 	reward_lines.append_array(_check_achievements())
 	_save_mastery()
 	_save_daily()
 	var saved := playtest != null or records.save(records_path) == OK
-	result_record.text = ("NEW BEST %d" if route.score > old else "BEST %d") % now_best
-	result_reward.text = "+%d COIN · EXP +%d" % [coins_earned, xp_gain]
+	result_record.text = _trf("NEW BEST %d", [now_best]) if route.score > old else _trf("BEST %d", [now_best])
+	result_reward.text = _trf("+%d COIN · EXP +%d", [coins_earned, xp_gain])
 	if not saved:
 		result_record.text += " · !SAVE"
 	var whole_s := int(route.elapsed)
 	@warning_ignore("integer_division")
 	var minutes := whole_s / 60
 	var accuracy := int(round(100.0 * float(route.first_correct) / maxf(1.0, float(route.first_total))))
-	result_metrics.text = "ACC %d%% · COMBO %d · PERFECT %d\n%d:%02d · MISS %d · SPRINT %d" % [
+	result_metrics.text = _trf("ACC %d%% · COMBO %d · PERFECT %d\n%d:%02d · MISS %d · SPRINT %d", [
 		accuracy, route.best_combo, route.perfects,
 		minutes, whole_s % 60, route.wrong + route.missed, route.sprint_hits,
-	]
+	])
 	var remaining := route.mistakes.keys().filter(func(k): return not route.recovered.has(k))
 	result_learning.text = ""
 	if not route.recovered.is_empty():
@@ -1557,7 +1679,7 @@ func _finish_run() -> void:
 	var next_limit := 10 if route.romaji_mode else (ROUTE_KANA.size() if route.quick else Route.LENGTHS.size())
 	next_button.visible = not route.endless and route.route_id + 1 < next_limit
 	if next_button.visible:
-		next_button.text = "%s ROMAJI" % ROUTE_KANA[route.route_id + 1] if route.romaji_mode else ("%s QUICK" % ROUTE_KANA[route.route_id + 1] if route.quick else "か行")
+		next_button.text = _trf("%s ROMAJI", [ROUTE_KANA[route.route_id + 1]]) if route.romaji_mode else (_trf("%s QUICK", [ROUTE_KANA[route.route_id + 1]]) if route.quick else "か行")
 	(next_button if next_button.visible else retry_button).grab_focus()
 
 func _stop_playtest_attempt() -> void:
@@ -1584,9 +1706,9 @@ func _export_playtest() -> void:
 func _show_playtest_error() -> void:
 	var focused := get_viewport().gui_get_focus_owner() as Button
 	if focused != null:
-		focused.text = "試玩紀錄暫時無法匯出"
+		focused.text = _tr("試玩紀錄暫時無法匯出")
 	else:
-		playtest_status.text = "試玩紀錄暫時無法匯出"
+		playtest_status.text = _tr("試玩紀錄暫時無法匯出")
 
 func _set_sprint(source: String, down: bool) -> void:
 	if down and state == State.RUNNING:
