@@ -5,6 +5,9 @@ signal section_changed(section: int)
 signal prompt(sounds: Array)
 signal resolved(answer: Dictionary)
 signal completed
+signal coin_taken(total: int)
+signal coin_rush(total: int)
+signal combo_expired
 
 const LEARN := "learn"
 const PREVIEW := "preview"
@@ -109,6 +112,15 @@ const QUICK_BASE_SECONDS := [[1.8, 1.6, 1.7, 2.15], [1.75, 1.55, 1.7, 2.15], [1.
 const FEVER_COMBO := 12
 const ENDLESS_GATES := 240
 const ENDLESS_LIVES := 3
+const COMBO_WINDOW_QUICK := 6.0
+const COMBO_WINDOW_TRAINING := 12.0
+const COIN_TRAIL_CHANCE := 0.5
+const COIN_TRAIL_LENGTH := 5
+const COIN_VALUE := 3
+const COIN_RUSH_LENGTH := 5
+const COIN_RUSH_BONUS := 50
+const CLOSE_BONUS := 30
+const CLOSE_PROGRESS := 0.72
 
 func quick_lengths(station: int) -> Array:
 	return QUICK_PATTERNS[posmod(station, QUICK_PATTERNS.size())]
@@ -152,6 +164,10 @@ var last_reaction_s := -1.0
 var recovered: Dictionary = {}
 var mistakes: Dictionary = {}
 var sprinting := false
+var speed_mps := 0.0
+var combo_timer := 0.0
+var coins: Array[Dictionary] = []
+var coins_collected := 0
 var skill_charge := 0
 var rush_active := false
 var shield_armed := false
@@ -176,6 +192,9 @@ var _prompted := false
 var _prompt_heard := false
 var _prompt_elapsed := 0.0
 var _lock_elapsed := -1.0
+var _lock_progress := 0.0
+var _coin_cursor := 0
+var _coin_streak := 0
 var _arrival_speed := 0.0
 var _arrival_time := 0.0
 var _finish_distance := -1.0
@@ -225,6 +244,7 @@ func start(which: int, fast := false, romaji := false) -> void:
 			gates.append(gate)
 			previous = kana
 	_finish_distance = -1.0
+	_spawn_coins()
 	_reset_state()
 	_open_gate()
 
@@ -252,6 +272,12 @@ func _reset_state() -> void:
 	_arrival_time = 0.0
 	_finish_distance = -1.0
 	sprinting = false
+	speed_mps = 0.0
+	combo_timer = 0.0
+	coins_collected = 0
+	_coin_cursor = 0
+	_coin_streak = 0
+	_lock_progress = 0.0
 	skill_charge = 0
 	rush_active = false
 	shield_armed = false
@@ -299,8 +325,52 @@ func start_endless(which: int, romaji := false) -> void:
 		_set_choices(gate, kana)
 		gates.append(gate)
 		previous = kana
+	_spawn_coins()
 	_reset_state()
 	_open_gate()
+
+func combo_window() -> float:
+	return COMBO_WINDOW_QUICK if quick else COMBO_WINDOW_TRAINING
+
+func _spawn_coins() -> void:
+	coins.clear()
+	for i in range(gates.size() - 1):
+		if _rng.randf() > COIN_TRAIL_CHANCE:
+			continue
+		var from_m := float(gates[i].distance_m)
+		var to_m := float(gates[i + 1].distance_m)
+		var lane: int = int(gates[i + 1].target)
+		if _rng.randf() < 0.42:
+			lane = _rng.randi_range(0, 2)
+		for j in COIN_TRAIL_LENGTH:
+			var fraction := 0.20 + 0.15 * float(j)
+			coins.append({"distance_m": lerpf(from_m, to_m, fraction), "lane": lane,
+				"taken": false, "phase": float(j) * 0.7})
+	coins.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.distance_m) < float(b.distance_m))
+
+func _collect_coins() -> void:
+	var dist := distance_m
+	while _coin_cursor < coins.size():
+		var coin: Dictionary = coins[_coin_cursor]
+		var coin_m := float(coin.distance_m)
+		if coin_m > dist + 0.8:
+			break
+		if coin_m < dist - 1.2:
+			if not bool(coin.taken):
+				_coin_streak = 0
+			_coin_cursor += 1
+			continue
+		if not bool(coin.taken) and absf(lane - float(coin.lane)) <= 0.45:
+			coin.taken = true
+			coins[_coin_cursor] = coin
+			coins_collected += 1
+			_coin_streak += 1
+			coin_taken.emit(coins_collected)
+			if _coin_streak >= COIN_RUSH_LENGTH:
+				_coin_streak = 0
+				score += COIN_RUSH_BONUS
+				coin_rush.emit(coins_collected)
+		break
 
 func _set_choices(gate: Dictionary, kana: String, avoid := -1) -> void:
 	var choices := _pool.filter(func(k): return k != kana)
@@ -367,9 +437,10 @@ func _step_fixed(sprint_held: bool) -> void:
 	_drag = maxf(0.0, _drag - TICK)
 	lane = move_toward(lane, float(target_lane), (10.0 if quick else 7.5) * TICK)
 	if _prompt_heard and _lock_elapsed < 0.0 and _is_locked_in(gate):
-		_lock_elapsed = elapsed
+		_set_lock()
 	elif _lock_elapsed >= 0.0 and not _is_locked_in(gate):
 		_lock_elapsed = -1.0
+		_lock_progress = 0.0
 	sprinting = (sprint_held or rush_active) and can_sprint()
 	var speed := 1.0 + mini(combo, 10) * (0.006 if gate.mode == LEARN else 0.012)
 	if quick:
@@ -382,6 +453,20 @@ func _step_fixed(sprint_held: bool) -> void:
 	if sprinting:
 		_sprint_progress += advance
 	progress = minf(1.0, progress + advance)
+	speed_mps = speed * (QUICK_SPEED if quick else BASE_SPEED)
+	if combo > 0:
+		if combo_timer <= 0.0:
+			combo_timer = combo_window()
+		# Freshness only drains while hesitating in the wrong lane after the
+		# tone: committing to the line pauses the drain, so decisive play
+		# keeps the streak and dawdling costs it (visible on the combo bar).
+		if _prompt_heard and not _is_locked_in(gate):
+			combo_timer -= TICK
+			if combo_timer <= 0.0:
+				combo = 0
+				combo_timer = 0.0
+				combo_expired.emit()
+	_collect_coins()
 	if not _prompted and progress >= 0.27:
 		_prompted = true
 		_emit_prompt()
@@ -391,10 +476,15 @@ func _step_fixed(sprint_held: bool) -> void:
 func _is_locked_in(gate: Dictionary) -> bool:
 	return absf(lane - float(gate.target)) <= 0.30
 
+func _set_lock() -> void:
+	_lock_elapsed = elapsed
+	_lock_progress = progress
+
 func _open_gate() -> void:
 	progress = 0.0
 	_sprint_progress = 0.0
 	_lock_elapsed = -1.0
+	_lock_progress = 0.0
 	_prompt_heard = false
 	_prompt_elapsed = elapsed
 	rush_active = false
@@ -410,7 +500,7 @@ func _emit_prompt() -> void:
 	_prompt_heard = true
 	_prompt_elapsed = elapsed
 	if _lock_elapsed < 0.0 and _is_locked_in(gate):
-		_lock_elapsed = elapsed
+		_set_lock()
 	var sounds := [gate.kana]
 	if gate.mode == DUO_FIRST:
 		sounds.append(gates[index + 1].kana)
@@ -425,6 +515,7 @@ func _close_gate(gate: Dictionary, contact_speed: float) -> void:
 	var previous_tier := combo_tier
 	var guarded := false
 	var perfect := false
+	var close := false
 	var reaction := -1.0
 	var skill_ready := false
 	if not gate.review:
@@ -433,6 +524,7 @@ func _close_gate(gate: Dictionary, contact_speed: float) -> void:
 	if ok:
 		correct += 1
 		combo += 1
+		combo_timer = combo_window()
 		best_combo = maxi(best_combo, combo)
 		sprint_hits += int(sprint_hit)
 		if _lock_elapsed >= 0.0:
@@ -441,18 +533,21 @@ func _close_gate(gate: Dictionary, contact_speed: float) -> void:
 			perfect = reaction <= maxf(PERFECT_WINDOW_S, float(gate.seconds) * 0.20)
 		if perfect:
 			perfects += 1
+		close = not perfect and _lock_elapsed >= 0.0 and _lock_progress >= CLOSE_PROGRESS
 		if quick:
 			var charge_before := skill_charge
-			skill_charge = mini(skill_charge + (2 if perfect else 1), SKILL_CAPACITY)
+			skill_charge = mini(skill_charge + (2 if perfect or close else 1), SKILL_CAPACITY)
 			skill_ready = charge_before < SKILL_CAPACITY and skill_charge >= SKILL_CAPACITY
-		points = (100 + mini(combo, 10) * 10 + (60 if sprint_hit else 0) + (100 if rush_active else 0) + (PERFECT_BONUS if perfect else 0)) * (1 + combo_tier) * (2 if fever_active else 1)
+		points = (100 + mini(combo, 10) * 10 + (60 if sprint_hit else 0) + (100 if rush_active else 0) + (PERFECT_BONUS if perfect else 0) + (CLOSE_BONUS if close else 0)) * (1 + combo_tier) * (2 if fever_active else 1)
 		score += points
 		if gate.review:
 			recovered[gate.kana] = true
 	else:
+		_coin_streak = 0
 		guarded = shield_armed
 		if guarded:
 			shield_armed = false
+			combo_timer = combo_window()
 		else:
 			combo = 0
 			_drag = 0.6 if quick else 1.25
@@ -467,7 +562,7 @@ func _close_gate(gate: Dictionary, contact_speed: float) -> void:
 	resolved.emit({"index": index, "ok": ok, "kana": gate.kana, "selected": "" if did_miss else gate.choices[selected],
 		"target": gate.target, "selected_lane": -1 if did_miss else selected, "review": gate.review, "points": points,
 		"sprint": sprint_hit, "surge": combo_tier > previous_tier, "guarded": guarded, "rush": rush_active,
-		"perfect": perfect, "judge": "perfect" if perfect else ("good" if ok else ""), "reaction_s": reaction,
+		"perfect": perfect, "close": close, "judge": "perfect" if perfect else ("close" if close else ("good" if ok else "")), "reaction_s": reaction,
 		"skill_ready": skill_ready, "fever": fever_active, "fever_start": fever_active and combo == FEVER_COMBO,
 		"lives": lives})
 	index += 1

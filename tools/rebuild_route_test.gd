@@ -66,6 +66,7 @@ func _initialize() -> void:
 	check_quick_route(route_script.new())
 	check_stations_and_skills(route_script.new())
 	check_perfect_judgement(route_script.new())
+	check_coins_and_combo_decay(route_script.new())
 	check_curriculum_and_modes(route_script.new())
 	for kana in route.ROMAJI:
 		var sample := load("res://audio/kana/%s.mp3" % route.ROMAJI[kana]) as AudioStream
@@ -162,6 +163,9 @@ func check_quick_route(route) -> void:
 	var surges := answers.filter(func(a): return a.surge)
 	check(surges.map(func(a): return a.index) == [2, 5, 8] and surges[1].points > surges[0].points,
 		"three, six and nine consecutive correct hits add a visible scoring tier")
+	check(route.coins.size() > 20 and route.coins.all(func(c): return int(c.lane) in [0, 1, 2])
+		and route.coins_collected > 0,
+		"coin trails spawn between gates and staying on the target line collects some")
 	var cruise_time: float = route.elapsed
 	route.start(0, true)
 	check(route.gates == gates, "quick retry keeps the seeded route")
@@ -312,6 +316,64 @@ func check_curriculum_and_modes(route) -> void:
 		route.step(1.0 / 60.0, false)
 	check(not route.finished and route.index >= 25 and route.lives == 3,
 		"endless survives deep into the route while answers stay correct")
+
+func check_coins_and_combo_decay(route) -> void:
+	route.start(0, true)
+	route.combo = 5
+	route.combo_timer = 0.05
+	route.steer((int(route.current().target) + 1) % 3)
+	route.lane = float(route.target_lane)
+	route.step(0.1, false)
+	check(route.combo == 0 and route.combo_timer == 0.0,
+		"hesitating in the wrong lane after the tone drains and expires the combo")
+	route.start(0, true)
+	route.combo = 5
+	route.combo_timer = 0.05
+	route.steer(int(route.current().target))
+	route.lane = float(route.target_lane)
+	route.step(0.1, false)
+	check(route.combo == 5 and route.combo_timer > 0.04,
+		"committing to the target line pauses the combo drain")
+	route.start(0, true)
+	var rush_hits := [0]
+	route.coin_rush.connect(func(_t: int): rush_hits[0] += 1)
+	route.coins.clear()
+	var coin_base: float = route.distance_m
+	for i in 5:
+		route.coins.append({"distance_m": coin_base + 0.3 + 0.3 * float(i), "lane": 1, "taken": false, "phase": 0.0})
+	route.steer(1)
+	route.lane = 1.0
+	var score_before_rush: int = route.score
+	for _i in 240:
+		route.step(1.0 / 60.0, false)
+		if rush_hits[0] > 0:
+			break
+	check(rush_hits[0] == 1 and route.score >= score_before_rush + route.COIN_RUSH_BONUS,
+		"collecting a five-coin trail in a row pays the coin rush bonus")
+	route.start(0, true)
+	var answers: Array = []
+	route.resolved.connect(func(a: Dictionary): answers.append(a))
+	while route.progress < 0.8:
+		route.steer((int(route.current().target) + 1) % 3)
+		route.lane = float(route.target_lane)
+		route.step(route.TICK, false)
+	route.steer(int(route.current().target))
+	route.lane = float(route.target_lane)
+	for _i in 6:
+		route.step(route.TICK, false)
+	route.progress = 0.9999
+	route.step(route.TICK, false)
+	check(not answers.is_empty() and bool(answers[0].get("close", false)) and not bool(answers[0].get("perfect", false))
+		and answers[0].judge == "close" and int(answers[0].points) >= 100 + route.CLOSE_BONUS,
+		"committing to the correct line at the last moment earns the close bonus")
+	route.start(0, true)
+	contact_gate(route, true)
+	check(route.combo == 1 and route.combo_timer > 5.0,
+		"a correct hit refreshes the combo timer to the quick window")
+	route.start(0)
+	contact_gate(route, true)
+	check(route.combo_timer > 11.0,
+		"training hits refresh the longer combo timer")
 
 func contact_gate(route, correct: bool) -> void:
 	var lane: int = int(route.current().target) + int(not correct)

@@ -54,7 +54,7 @@ WINDOWS_PRESET = (
     'vram_texture_compression/for_desktop=true\nvram_texture_compression/for_mobile=false\n'
     'binary_format/architecture="x86_64"\ncodesign/enable=false\n'
     'application/modify_resources=true\napplication/icon="res://art/icon/release_icon.png"\n'
-    'application/file_version="1.0.0"\napplication/product_version="1.0.0"\n'
+    'application/file_version="1.2.0"\napplication/product_version="1.2.0"\n'
     'application/company_name=""\napplication/product_name="Kana Run: Last Train Express"\n'
 )
 

@@ -110,6 +110,9 @@ const LANE_SOUND := preload("res://audio/sfx_release/shift.ogg")
 const UI_TAP := preload("res://audio/sfx_release/tap.ogg")
 const READY_TICK := preload("res://audio/sfx_release/tick.ogg")
 const WIND := preload("res://audio/sfx_release/wind.ogg")
+const COIN_SOUND := preload("res://audio/sfx_release/coin.ogg")
+const STEP_SOUND := preload("res://audio/sfx_release/step.ogg")
+const FEVER_SOUND := preload("res://audio/sfx_release/fever.ogg")
 const RECORDS := "user://rebuild_route_stats.cfg"
 const ROUTE_NAMES := [
 	"夜櫻月台", "虹橋入口", "赤燈商街", "潮汐碼頭", "星見坂", "藍塔工房", "翠竹小徑", "夕陽台町", "霧島渡口", "終點站前",
@@ -162,7 +165,7 @@ const TR := {
 	"ROMAJI": ["羅馬音", "ROMAJI", "ローマ字"], "ENDLESS": ["無盡", "ENDLESS", "エンドレス"],
 	"WEAKNESS": ["弱點", "WEAKNESS", "弱点"], "AURA SHOP": ["光環", "AURA SHOP", "オーラショップ"],
 	"DAILY MISSIONS": ["每日任務", "DAILY MISSIONS", "デイリーミッション"],
-	"重聽   E": ["重聽 · E", "REPLAY · E", "リプレイ · E"], "按住提速": ["按住提速", "HOLD BOOST", "ブースト長押し"],
+	"重聽   E": ["重聽 · E", "REPLAY · E", "リプレイE"], "按住提速": ["按住提速", "BOOST", "ブースト"],
 	"試玩版 · 答題紀錄只存在此裝置": ["試玩版 · 答題紀錄只存在此裝置", "PLAYTEST · LOG STAYS ON THIS DEVICE", "試玩版 · ログはこの端末のみ"],
 	"匯出上次試玩紀錄": ["匯出上次試玩紀錄", "EXPORT LAST LOG", "前回のログを書き出す"],
 	"匯出試玩紀錄": ["匯出試玩紀錄", "EXPORT LOG", "ログを書き出す"],
@@ -194,7 +197,7 @@ const TR := {
 	"漏接 · 正解 %s": ["漏接 · 正解 %s", "MISS · ANS %s", "ミス · 正解 %s"],
 	"護盾 · 正解 %s": ["護盾 · 正解 %s", "SHIELD · ANS %s", "シールド · 正解 %s"],
 	"超速中": ["超速中", "RUSHING", "ラッシュ中"], "超速 Q": ["超速 Q", "RUSH Q", "ラッシュ Q"],
-	"護盾已啟用": ["護盾中", "SHIELD ON", "シールド作動"], "護盾 F": ["護盾 F", "SHIELD F", "シールド F"],
+	"護盾已啟用": ["護盾中", "SHIELD ON", "シールド作動"], "護盾 F": ["護盾 F", "SHIELD F", "シールド"],
 	"快線中": ["快線中", "BOOSTING", "ブースト中"], "提速未開放": ["提速未開", "BOOST LOCKED", "ブースト不可"],
 	"COMBO x%d": ["連擊 x%d", "COMBO x%d", "コンボ x%d"],
 	"MUTE · ON": ["靜音 · 開", "MUTE · ON", "ミュート · ON"], "MUTE · OFF": ["靜音 · 關", "MUTE · OFF", "ミュート · OFF"],
@@ -223,6 +226,13 @@ const TR := {
 	"%s QUICK": ["%s 快線", "%s QUICK", "%s クイック"], "%s ROMAJI": ["%s 羅馬音", "%s ROMAJI", "%s ローマ字"],
 	"LISTEN · MOVE · MATCH": ["聽 · 走 · 撞", "LISTEN · MOVE · MATCH", "きく · うごく · あわせる"],
 	"← → MOVE · E REPLAY · SPACE BOOST": ["← → 換線 · E 重聽 · SPACE 提速", "← → MOVE · E REPLAY · SPACE BOOST", "← → 移動 · E リプレイ · SPACE ブースト"],
+	"DELUXE EDITION": ["豪華典藏版", "DELUXE EDITION", "デラックス版"],
+	"RESET RECORDS": ["清除全部紀錄", "RESET RECORDS", "データをリセット"],
+	"TAP AGAIN TO ERASE": ["再按一次清除", "TAP AGAIN TO ERASE", "もう一度押して消去"],
+	"COMBO LOST": ["連擊中斷", "COMBO LOST", "コンボ終了"],
+	"%d km/h": ["%d km/h", "%d km/h", "%d km/h"],
+	"● %d": ["● %d", "● %d", "● %d"],
+	"COINS +%d": ["拾金 +%d", "COINS +%d", "コイン +%d"],
 }
 const INK := TrackView.INK
 const PAPER := TrackView.PAPER
@@ -286,11 +296,19 @@ var instruction: Label
 var guide_label: Label
 var feedback: Label
 var meter: VBoxContainer
+var meter_bg: Panel
 var score_label: Label
 var streak_label: Label
+var speed_label: Label
+var coin_label: Label
+var combo_fill: ColorRect
+var combo_rest: ColorRect
+var countdown_label: Label
+var cue_bg: Panel
+var cue_style: StyleBoxFlat
 var pause_button: Button
 var controls: VBoxContainer
-var skill_buttons: HBoxContainer
+var skill_buttons: GridContainer
 var rush_button: Button
 var shield_button: Button
 var replay_button: Button
@@ -301,11 +319,15 @@ var motion_button: Button
 var result_overlay: Control
 var result_title: Label
 var result_rank: Label
+var result_stars: Label
 var result_score_big: Label
 var result_reward: Label
 var result_metrics: Label
 var result_learning: Label
 var result_record: Label
+var result_bar_fill: ColorRect
+var result_bar_rest: ColorRect
+var reset_button: Button
 var settings_overlay: Control
 var music_slider: HSlider
 var sfx_slider: HSlider
@@ -348,6 +370,14 @@ var touch_origin := Vector2.ZERO
 var touch_swiped := false
 var stick_armed := true
 var reduced_motion := false
+var intro_left := 0.0
+var hitstop_left := 0.0
+var _countdown_step := 99
+var _step_marks := 0
+var _reset_armed := false
+var _cue_left := 0.0
+var _cue_right := 0.0
+var _cue_top := 0.0
 var _js_visibility_cb: Variant
 
 func _ready() -> void:
@@ -382,6 +412,9 @@ func _ready() -> void:
 	route.prompt.connect(_broadcast)
 	route.resolved.connect(_answer)
 	route.completed.connect(_finish_run)
+	route.coin_taken.connect(_on_coin_taken)
+	route.coin_rush.connect(_on_coin_rush)
+	route.combo_expired.connect(_on_combo_expired)
 	resized.connect(_layout)
 	_layout()
 	_show_title()
@@ -444,16 +477,16 @@ func _style(fill: Color, color: Color, margin: float, focus := false) -> StyleBo
 	if focus:
 		style.set_border_width_all(4)
 		style.bg_color = Color(AMBER, 0.14)
-		style.set_corner_radius_all(14)
+		style.set_corner_radius_all(20)
 	else:
 		style.set_border_width_all(2)
 		style.shadow_color = Color(0, 0, 0, 0.45)
-		style.shadow_size = 6
-		style.shadow_offset = Vector2(0, 3)
-	style.corner_radius_top_left = 14
-	style.corner_radius_top_right = 14
-	style.corner_radius_bottom_left = 14
-	style.corner_radius_bottom_right = 14
+		style.shadow_size = 10
+		style.shadow_offset = Vector2(0, 4)
+	style.corner_radius_top_left = 20
+	style.corner_radius_top_right = 20
+	style.corner_radius_bottom_left = 20
+	style.corner_radius_bottom_right = 20
 	style.content_margin_left = margin
 	style.content_margin_right = margin
 	style.content_margin_top = 6
@@ -513,6 +546,10 @@ func _build_title() -> void:
 	tagline.add_theme_constant_override("shadow_offset_x", 3)
 	tagline.add_theme_constant_override("shadow_offset_y", 3)
 	tagline.add_theme_color_override("font_shadow_color", Color(INK, 0.75))
+	var badge := _label(title_copy, "DELUXE EDITION", 27, AMBER)
+	badge.add_theme_color_override("font_shadow_color", Color(INK, 0.8))
+	badge.add_theme_constant_override("shadow_offset_x", 2)
+	badge.add_theme_constant_override("shadow_offset_y", 2)
 	title_actions = _box(title_screen)
 	if playtest == null:
 		quick_button = _button(title_actions, "QUICK · あ行 20", _start_run.bind(0, true), true)
@@ -564,7 +601,7 @@ func _build_hud() -> void:
 	for i in 4:
 		var segment := ColorRect.new()
 		segment.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		segment.custom_minimum_size.y = 6
+		segment.custom_minimum_size.y = 10
 		segment.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rail.add_child(segment)
 	var progress_box := HBoxContainer.new()
@@ -574,26 +611,35 @@ func _build_hud() -> void:
 	progress_fill = ColorRect.new()
 	progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	progress_fill.color = AMBER
-	progress_fill.custom_minimum_size.y = 9
+	progress_fill.custom_minimum_size.y = 10
 	progress_fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_fill.size_flags_stretch_ratio = 0.001
 	progress_box.add_child(progress_fill)
 	progress_rest = ColorRect.new()
 	progress_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	progress_rest.color = Color("2c454e")
-	progress_rest.custom_minimum_size.y = 9
+	progress_rest.custom_minimum_size.y = 10
 	progress_rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_rest.size_flags_stretch_ratio = 1.0
 	progress_box.add_child(progress_rest)
-	reading_label = _label(headline, "", 27, MINT)
+	reading_label = _label(headline, "", 32, MINT)
 	pause_button = _button(hud, "暫停", _pause)
 	pause_button.focus_mode = Control.FOCUS_NONE
+	cue_bg = Panel.new()
+	cue_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cue_style = _style(Color(INK, 0.58), Color(MINT, 0.55), 18.0)
+	cue_bg.add_theme_stylebox_override("panel", cue_style)
+	hud.add_child(cue_bg)
 	cue_box = _box(hud, 7)
 	instruction = _label(cue_box, "", 41, PAPER)
 	guide_label = _label(cue_box, "", 58, AMBER)
 	feedback = _label(cue_box, "", 35, MINT)
 	for label in [instruction, guide_label, feedback]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meter_bg = Panel.new()
+	meter_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meter_bg.add_theme_stylebox_override("panel", _style(Color(INK, 0.60), Color(MINT, 0.35), 18.0))
+	hud.add_child(meter_bg)
 	var cols := VBoxContainer.new()
 	cols.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(cols)
@@ -605,19 +651,43 @@ func _build_hud() -> void:
 	lives_label = _label(meter, "", 27, CORAL)
 	lives_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	lives_label.visible = false
+	speed_label = _label(meter, "", 30, MINT)
+	speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	coin_label = _label(meter, "", 30, AMBER)
+	coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	coin_label.visible = false
+	var combo_box := HBoxContainer.new()
+	combo_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combo_box.add_theme_constant_override("separation", 0)
+	meter.add_child(combo_box)
+	combo_fill = ColorRect.new()
+	combo_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combo_fill.color = MINT
+	combo_fill.custom_minimum_size.y = 8
+	combo_fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	combo_fill.size_flags_stretch_ratio = 0.001
+	combo_box.add_child(combo_fill)
+	combo_rest = ColorRect.new()
+	combo_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combo_rest.color = Color("28464e")
+	combo_rest.custom_minimum_size.y = 8
+	combo_rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	combo_rest.size_flags_stretch_ratio = 1.0
+	combo_box.add_child(combo_rest)
+	countdown_label = _label(hud, "", 150, AMBER)
+	countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	countdown_label.add_theme_constant_override("shadow_offset_x", 6)
+	countdown_label.add_theme_constant_override("shadow_offset_y", 6)
+	countdown_label.add_theme_color_override("font_shadow_color", Color(INK, 0.85))
+	countdown_label.modulate.a = 0.0
+	countdown_label.visible = false
 	banner_label = _label(hud, "", 72, AMBER)
 	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_label.add_theme_constant_override("shadow_offset_x", 4)
 	banner_label.add_theme_constant_override("shadow_offset_y", 4)
 	banner_label.add_theme_color_override("font_shadow_color", Color(INK, 0.8))
 	banner_label.modulate.a = 0.0
-	controls = _box(hud, 10)
-	skill_buttons = HBoxContainer.new()
-	skill_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	skill_buttons.add_theme_constant_override("separation", 14)
-	controls.add_child(skill_buttons)
-	rush_button = _button(skill_buttons, "", _use_skill.bind(Route.Skill.RUSH), true)
-	shield_button = _button(skill_buttons, "", _use_skill.bind(Route.Skill.SHIELD), true)
+	controls = _box(hud, 6)
 	charge_row = HBoxContainer.new()
 	charge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	charge_row.add_theme_constant_override("separation", 8)
@@ -632,12 +702,20 @@ func _build_hud() -> void:
 		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		charge_row.add_child(pip)
 		charge_pips.append(pip)
-	var basic := HBoxContainer.new()
-	basic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	basic.add_theme_constant_override("separation", 14)
-	controls.add_child(basic)
-	replay_button = _button(basic, "重聽   E", _replay)
-	sprint_button = _button(basic, "按住提速", Callable())
+	skill_buttons = GridContainer.new()
+	skill_buttons.columns = 4
+	skill_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_buttons.add_theme_constant_override("h_separation", 10)
+	skill_buttons.add_theme_constant_override("v_separation", 8)
+	controls.add_child(skill_buttons)
+	replay_button = _button(skill_buttons, "重聽   E", _replay)
+	rush_button = _button(skill_buttons, "", _use_skill.bind(Route.Skill.RUSH), true)
+	shield_button = _button(skill_buttons, "", _use_skill.bind(Route.Skill.SHIELD), true)
+	sprint_button = _button(skill_buttons, "按住提速", Callable())
+	replay_button.size_flags_stretch_ratio = 0.85
+	rush_button.size_flags_stretch_ratio = 1.0
+	shield_button.size_flags_stretch_ratio = 1.0
+	sprint_button.size_flags_stretch_ratio = 1.1
 	for button in [replay_button, sprint_button, rush_button, shield_button]:
 		button.focus_mode = Control.FOCUS_NONE
 	sprint_button.button_down.connect(func(): _set_sprint("touch", true))
@@ -683,6 +761,8 @@ func _build_menus() -> void:
 	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_rank = _label(content, "", 104, AMBER)
 	result_rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_stars = _label(content, "", 38, AMBER)
+	result_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_score_big = _label(content, "0", 50)
 	result_score_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_record = _label(content, "", 32, AMBER)
@@ -691,6 +771,24 @@ func _build_menus() -> void:
 	result_reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_metrics = _label(content, "", 33)
 	result_metrics.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var result_bar := HBoxContainer.new()
+	result_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result_bar.add_theme_constant_override("separation", 0)
+	content.add_child(result_bar)
+	result_bar_fill = ColorRect.new()
+	result_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result_bar_fill.color = AMBER
+	result_bar_fill.custom_minimum_size.y = 12
+	result_bar_fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	result_bar_fill.size_flags_stretch_ratio = 0.001
+	result_bar.add_child(result_bar_fill)
+	result_bar_rest = ColorRect.new()
+	result_bar_rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result_bar_rest.color = Color("28464e")
+	result_bar_rest.custom_minimum_size.y = 12
+	result_bar_rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	result_bar_rest.size_flags_stretch_ratio = 1.0
+	result_bar.add_child(result_bar_rest)
 	result_learning = _label(content, "", 30, MINT)
 	result_learning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	next_button = _button(content, "", func(): _start_run(route.route_id + 1, route.quick, route.romaji_mode), true)
@@ -888,6 +986,7 @@ func _build_settings() -> void:
 	settings_motion_button = _button(box, "", _toggle_motion)
 	lang_button = _button(box, "", _cycle_language)
 	bgm_button = _button(box, "", _cycle_bgm)
+	reset_button = _button(box, "RESET RECORDS", _reset_records)
 	_button(box, "BACK", _close_settings, true)
 	settings_overlay.hide()
 	_sync_settings_labels()
@@ -906,9 +1005,42 @@ func _open_settings(return_to: Control) -> void:
 	music_slider.grab_focus()
 
 func _close_settings() -> void:
+	_reset_armed = false
+	if reset_button != null:
+		reset_button.text = _tr("RESET RECORDS")
 	settings_overlay.hide()
 	if settings_return != null and is_instance_valid(settings_return):
 		settings_return.grab_focus()
+
+func _reset_records() -> void:
+	if playtest != null:
+		return
+	if not _reset_armed:
+		_reset_armed = true
+		reset_button.text = _tr("TAP AGAIN TO ERASE")
+		_play_sfx(UI_TAP, -16.0, 0.8)
+		return
+	_reset_armed = false
+	records = ConfigFile.new()
+	records.save(records_path)
+	mastery = {}
+	music_offset_db = 0.0
+	sfx_offset_db = 0.0
+	muted = false
+	haptics_enabled = true
+	reduced_motion = false
+	bgm_override = -1
+	lang = 0
+	track.reduced_motion = false
+	if music_slider != null:
+		music_slider.set_value_no_signal(0.0)
+		sfx_slider.set_value_no_signal(0.0)
+	_load_daily()
+	_apply_aura()
+	_apply_language()
+	_apply_mute()
+	_apply_bgm_text()
+	_show_title()
 
 func _build_curriculum() -> void:
 	var bundle := _overlay()
@@ -929,6 +1061,8 @@ func _build_curriculum() -> void:
 	grid.columns = 5
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	curriculum_scroll.add_child(grid)
 	for station in ROUTE_KANA.size():
 		var chip := _button(grid, ROUTE_KANA[station], func(): _close_curriculum())
@@ -941,11 +1075,14 @@ func _build_curriculum() -> void:
 	romaji_button = _button(special_row, "ROMAJI", func(): _start_run(mini(_unlocked_quick(), 9), true, true))
 	endless_button = _button(special_row, "ENDLESS", func(): _start_run(_unlocked_quick(), true, false, true))
 	weak_button = _button(special_row, "WEAKNESS", func(): _start_run(_weakest_station(), true))
-	mission_label = _label(box, "", 27, MINT)
+	mission_label = _label(box, "", 24, MINT)
 	_label(box, "AURA SHOP", 32, AMBER)
-	var shop_row := HBoxContainer.new()
+	var shop_row := GridContainer.new()
+	shop_row.columns = 3
 	shop_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shop_row.add_theme_constant_override("separation", 8)
+	shop_row.add_theme_constant_override("h_separation", 8)
+	shop_row.add_theme_constant_override("v_separation", 8)
+	shop_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(shop_row)
 	for i in AURAS.size():
 		var shop_button := _button(shop_row, "", _buy_or_equip_aura.bind(i))
@@ -1175,20 +1312,28 @@ func _layout() -> void:
 	for button in buttons:
 		button.custom_minimum_size.y = touch_h
 		button.add_theme_font_size_override("font_size", maxi(13, roundi(36.0 * s)))
+	for dock_button in [replay_button, rush_button, shield_button, sprint_button]:
+		if dock_button != null:
+			dock_button.add_theme_font_size_override("font_size", maxi(11, roundi(30.0 * s)))
 	for chip in station_chips:
 		chip.custom_minimum_size.y = touch_h * 0.62
 		chip.add_theme_font_size_override("font_size", maxi(12, roundi(27.0 * s)))
 	for slider in settings_sliders:
 		slider.custom_minimum_size.y = touch_h * 0.72
 	for panel in panels:
-		panel.custom_minimum_size.x = minf(right - left, s * (820.0 if wide else 920.0))
+		panel.custom_minimum_size.x = minf(right - left, s * (820.0 if wide else 980.0))
 	if curriculum_scroll != null:
 		var tier_count := int(TIER_RANGES[curriculum_tier][1]) - int(TIER_RANGES[curriculum_tier][0])
 		var tier_rows := ceili(float(tier_count) / 5.0)
-		curriculum_scroll.custom_minimum_size.y = touch_h * float(tier_rows) + s * 72.0
+		curriculum_scroll.custom_minimum_size.y = minf(touch_h * float(tier_rows) + s * 46.0, size.y * 0.32)
 	for shop_button in shop_buttons:
 		shop_button.custom_minimum_size.y = touch_h * 0.72
 		shop_button.add_theme_font_size_override("font_size", maxi(12, roundi(25.0 * s)))
+	for tier_button in tier_buttons:
+		tier_button.custom_minimum_size.x = 0.0
+		tier_button.add_theme_font_size_override("font_size", maxi(11, roundi(24.0 * s)))
+	if curriculum_stats_label != null:
+		curriculum_stats_label.add_theme_font_size_override("font_size", maxi(12, roundi(24.0 * s)))
 
 	_rect(title_art, size.x * (0.39 if wide else 0.0), 0.0, size.x, size.y)
 	var texture := GradientTexture2D.new()
@@ -1213,19 +1358,33 @@ func _layout() -> void:
 	var cue_w := minf(right - left, s * 770.0)
 	var cue_y := maxf(top + s * 190.0, size.y * 0.188)
 	_rect(cue_box, size.x * 0.5 - cue_w * 0.5, cue_y, size.x * 0.5 + cue_w * 0.5, cue_y)
+	if cue_bg != null:
+		_cue_left = size.x * 0.5 - cue_w * 0.5 - s * 22.0
+		_cue_right = size.x * 0.5 + cue_w * 0.5 + s * 22.0
+		_cue_top = cue_y - s * 14.0
+		_rect(cue_bg, _cue_left, _cue_top, _cue_right, _cue_top + s * 152.0)
 	var pip_height := maxf(s * 36.0, 20.0)
 	if charge_row != null:
 		charge_row.custom_minimum_size.y = pip_height
 	for pip in charge_pips:
 		pip.custom_minimum_size.y = maxf(s * 20.0, 7.0)
-	var controls_height := touch_h * 2.0 + pip_height + 20.0 if route.quick else touch_h
+	var dock_rows := 2 if wide and route.quick else 1
+	if skill_buttons != null:
+		skill_buttons.columns = 2 if (wide or not route.quick) else 4
+	var controls_height := touch_h * float(dock_rows) + (pip_height + 12.0 if route.quick else 0.0)
 	if wide:
-		_rect(meter, left, bottom - s * 130.0, left + s * 309.0, bottom)
-		_rect(controls, right - s * 518.0, bottom - controls_height, right, bottom)
+		_rect(meter, left, bottom - s * 225.0, left + s * 309.0, bottom)
+		if meter_bg != null:
+			_rect(meter_bg, left - s * 18.0, bottom - s * 225.0 - s * 16.0, left + s * 309.0 + s * 18.0, bottom + s * 4.0)
+		_rect(controls, right - s * 330.0, bottom - controls_height, right, bottom)
 	else:
-		_rect(meter, right - s * 330.0, top + touch_h + s * 24.0, right, top + touch_h + s * 150.0)
+		_rect(meter, right - s * 330.0, top + touch_h + s * 24.0, right, top + touch_h + s * 205.0)
+		if meter_bg != null:
+			_rect(meter_bg, right - s * 330.0 - s * 18.0, top + touch_h + s * 8.0, right + s * 18.0, top + touch_h + s * 205.0 + s * 16.0)
 		_rect(controls, left, bottom - controls_height, right, bottom)
-	_rect(banner_label, size.x * 0.08, size.y * 0.30, size.x * 0.92, size.y * 0.30 + s * 150.0)
+	_rect(banner_label, size.x * 0.08, size.y * (0.345 if wide else 0.30), size.x * 0.92, size.y * (0.345 if wide else 0.30) + s * 150.0)
+	if countdown_label != null:
+		_rect(countdown_label, size.x * 0.20, size.y * 0.40, size.x * 0.80, size.y * 0.40 + s * 190.0)
 	track.queue_redraw()
 
 func _station_cleared(station: int) -> bool:
@@ -1258,6 +1417,9 @@ func _show_title() -> void:
 	track.arrived = false
 	track.queue_redraw()
 	hud.hide()
+	intro_left = 0.0
+	if countdown_label != null:
+		countdown_label.visible = false
 	pause_overlay.hide()
 	result_overlay.hide()
 	if settings_overlay != null:
@@ -1311,11 +1473,16 @@ func _start_run(route_id: int, quick := false, romaji := false, endless := false
 	if curriculum_overlay != null:
 		curriculum_overlay.hide()
 	hud.show()
+	if cue_box != null:
+		cue_box.visible = true
+	if cue_bg != null:
+		cue_bg.visible = true
 	if endless and playtest == null:
 		route.start_endless(route_id, romaji)
 	else:
 		route.start(route_id, quick and playtest == null, romaji and playtest == null)
-	skill_buttons.visible = route.quick
+	rush_button.visible = route.quick
+	shield_button.visible = route.quick
 	charge_row.visible = route.quick
 	_layout()
 	_update_hud()
@@ -1323,6 +1490,14 @@ func _start_run(route_id: int, quick := false, romaji := false, endless := false
 	_play_sfx(READY_TICK, -16.0, 1.5)
 	var mode_text := " ENDLESS" if route.endless else (" ROMAJI" if route.romaji_mode else (" QUICK" if route.quick else " TRAINING"))
 	_show_banner(ROUTE_NAMES[route.route_id] + mode_text, AMBER)
+	intro_left = 0.75
+	_countdown_step = 3
+	hitstop_left = 0.0
+	_step_marks = 0
+	if countdown_label != null:
+		countdown_label.text = "3"
+		countdown_label.visible = true
+		countdown_label.modulate.a = 1.0
 
 func _retry_run() -> void:
 	_start_run(route.route_id, route.quick, route.romaji_mode, route.endless)
@@ -1333,6 +1508,10 @@ func _pause() -> void:
 	state = State.PAUSED
 	_release_input()
 	pause_overlay.show()
+	if cue_box != null:
+		cue_box.visible = false
+	if cue_bg != null:
+		cue_bg.visible = false
 	voice.stream_paused = true
 	music.stream_paused = true
 	wind.stream_paused = true
@@ -1348,6 +1527,10 @@ func _resume() -> void:
 		return
 	state = State.RUNNING
 	pause_overlay.hide()
+	if cue_box != null:
+		cue_box.visible = true
+	if cue_bg != null:
+		cue_bg.visible = true
 	resume_button.release_focus()
 	music.stream_paused = false
 	voice.stream_paused = false
@@ -1374,10 +1557,37 @@ func _process(delta: float) -> void:
 		track.animate_arrival(delta)
 	if state != State.RUNNING:
 		return
-	route.step(delta, not sprint_inputs.is_empty())
+	if intro_left > 0.0:
+		intro_left -= delta
+		var step := clampi(ceili(intro_left / 0.25), 1, 3)
+		if step != _countdown_step:
+			_countdown_step = step
+			countdown_label.text = str(step)
+			_play_sfx(READY_TICK, -14.0, 0.95 + 0.28 * float(3 - step))
+			if not reduced_motion:
+				countdown_label.pivot_offset = countdown_label.size * 0.5
+				countdown_label.scale = Vector2(1.35, 1.35)
+				var pop := create_tween()
+				pop.tween_property(countdown_label, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		track.animate(delta)
+		if intro_left > 0.0:
+			return
+		countdown_label.visible = false
+		_play_sfx(READY_TICK, -10.0, 1.9)
+		_show_banner("GO!", MINT)
+	var sim_delta := delta
+	if hitstop_left > 0.0:
+		hitstop_left -= delta
+		sim_delta = delta * 0.16
+	route.step(sim_delta, not sprint_inputs.is_empty())
 	if state == State.RUNNING:
 		track.animate(delta)
 		_update_hud()
+		var marks := int(route.distance_m / 2.7)
+		if marks > _step_marks:
+			_step_marks = marks
+			var step_pitch := (0.94 if marks % 2 == 0 else 1.06) * (1.12 if route.sprinting else 1.0)
+			_play_sfx(STEP_SOUND, -28.0, step_pitch)
 		var music_target := -21.0 if voice.playing else -10.0
 		if not route.quick:
 			music_target = -31.0 if voice.playing else -17.0
@@ -1482,6 +1692,8 @@ func _answer(answer: Dictionary) -> void:
 	if answer.get("fever_start", false):
 		_show_banner("FEVER!", CORAL)
 		_add_stat("fevers", 1)
+		hitstop_left = maxf(hitstop_left, 0.12)
+		_play_sfx(FEVER_SOUND, -9.0, 1.0)
 	track.impact = answer
 	track.impact_age = 0.0
 	var perfect: bool = answer.get("perfect", false)
@@ -1499,6 +1711,11 @@ func _answer(answer: Dictionary) -> void:
 			chime.play()
 			_show_banner(_trf("COMBO x%d", [route.combo_tier + 1]), AMBER)
 	_play_sfx(stream, volume, pitch)
+	if perfect:
+		hitstop_left = maxf(hitstop_left, 0.07)
+	elif answer.get("close", false) and answer.ok:
+		hitstop_left = maxf(hitstop_left, 0.05)
+		_play_sfx(READY_TICK, -14.0, 1.7)
 	if answer.get("skill_ready", false):
 		_play_sfx(READY_TICK, -12.0, 1.45)
 		_buzz(40)
@@ -1509,6 +1726,26 @@ func _answer(answer: Dictionary) -> void:
 	if not answer.ok and not route.quick:
 		correction = answer.kana
 		_play_pending_correction.call_deferred()
+
+func _on_coin_taken(total: int) -> void:
+	if state != State.RUNNING:
+		return
+	_play_sfx(COIN_SOUND, -16.0, 1.0 + 0.045 * float(total % 10))
+	if total % 5 == 0:
+		_buzz(14)
+
+func _on_coin_rush(_total: int) -> void:
+	if state != State.RUNNING:
+		return
+	_show_banner("COIN RUSH +%d" % Route.COIN_RUSH_BONUS, AMBER)
+	_play_sfx(COIN_SOUND, -10.0, 1.55)
+	_buzz(20)
+
+func _on_combo_expired() -> void:
+	if state != State.RUNNING:
+		return
+	_show_banner(_tr("COMBO LOST"), CORAL)
+	_play_sfx(READY_TICK, -18.0, 0.55)
 
 func _play_pending_correction() -> void:
 	if correction.is_empty() or state != State.RUNNING:
@@ -1534,6 +1771,32 @@ func _update_hud() -> void:
 	if route.fever_active:
 		streak_label.text += "  FEVER"
 	streak_label.add_theme_color_override("font_color", CORAL if route.fever_active else (AMBER if route.combo_tier > 0 else FAINT))
+	speed_label.text = _trf("%d km/h", [roundi(route.speed_mps * 3.6)])
+	coin_label.visible = route.coins_collected > 0
+	if coin_label.visible:
+		coin_label.text = _trf("● %d", [route.coins_collected])
+	if combo_fill != null:
+		var combo_fraction := clampf(route.combo_timer / maxf(route.combo_window(), 0.01), 0.0, 1.0) if route.combo > 0 else 0.0
+		combo_fill.size_flags_stretch_ratio = maxf(combo_fraction * 100.0, 0.001)
+		combo_rest.size_flags_stretch_ratio = maxf((1.0 - combo_fraction) * 100.0, 0.001)
+		combo_fill.color = CORAL if route.fever_active else (AMBER if route.combo_tier > 0 else MINT)
+	if cue_style != null:
+		cue_style.border_color = Color(TrackView.PHASE_COLORS[gate.section], 0.55)
+	if cue_bg != null and size.x > 0.0:
+		var unit := minf(size.x, size.y) / 1080.0
+		var pill_h := 26.0 * unit
+		var pill_lines := 0
+		if not instruction.text.is_empty():
+			pill_h += 54.0 * unit
+			pill_lines += 1
+		if guide_label.visible:
+			pill_h += 74.0 * unit
+			pill_lines += 1
+		if feedback.visible:
+			pill_h += 46.0 * unit
+			pill_lines += 1
+		pill_h += 7.0 * float(maxi(pill_lines - 1, 0))
+		_rect(cue_bg, _cue_left, _cue_top, _cue_right, _cue_top + pill_h)
 	lives_label.visible = route.endless
 	if route.endless:
 		lives_label.text = _trf("剩餘命數 %d", [route.lives])
@@ -1553,23 +1816,22 @@ func _update_hud() -> void:
 	feedback.visible = track.impact_age < (1.0 if latest.get("ok", true) else 2.15) and not latest.is_empty()
 	if feedback.visible:
 		var ok: bool = latest.ok
-		var praise := _tr("完美切換") if latest.get("perfect", false) else _tr("超速命中") if latest.rush else _tr("連擊提速") if latest.surge else (_tr("回擊") if latest.review else (_tr("快線") if latest.sprint else _tr("命中")))
+		var praise := _tr("完美切換") if latest.get("perfect", false) else "CLOSE!" if latest.get("close", false) else _tr("超速命中") if latest.rush else _tr("連擊提速") if latest.surge else (_tr("回擊") if latest.review else (_tr("快線") if latest.sprint else _tr("命中")))
 		feedback.text = "%s   +%d" % [praise, latest.points] if ok else (
 			_trf("撞到 %s · 正解 %s", [latest.selected, latest.kana]) if not latest.selected.is_empty() else _trf("漏接 · 正解 %s", [latest.kana]))
 		if latest.guarded:
 			feedback.text = _trf("護盾 · 正解 %s", [latest.kana])
-		feedback.add_theme_color_override("font_color", AMBER if latest.surge or latest.rush or latest.get("perfect", false) else (MINT if ok or latest.guarded else CORAL))
+		feedback.add_theme_color_override("font_color", AMBER if latest.surge or latest.rush or latest.get("perfect", false) or latest.get("close", false) else (MINT if ok or latest.guarded else CORAL))
 	if not route.gates.is_empty() and progress_fill != null:
 		var fraction := clampf((float(route.index) + route.progress) / float(route.gates.size()), 0.0, 1.0)
 		progress_fill.size_flags_stretch_ratio = maxf(fraction * 100.0, 0.001)
 		progress_rest.size_flags_stretch_ratio = maxf((1.0 - fraction) * 100.0, 0.001)
 		progress_fill.color = AMBER if route.rush_active else TrackView.PHASE_COLORS[gate.section]
 	if route.quick:
-		var charge := "   %d/%d" % [route.skill_charge, Route.SKILL_CAPACITY]
 		rush_button.disabled = not route.can_use_skill(Route.Skill.RUSH)
 		shield_button.disabled = not route.can_use_skill(Route.Skill.SHIELD)
-		rush_button.text = _tr("超速中") if route.rush_active else _tr("超速 Q") + charge
-		shield_button.text = _tr("護盾已啟用") if route.shield_armed else _tr("護盾 F") + charge
+		rush_button.text = _tr("超速中") if route.rush_active else _tr("超速 Q")
+		shield_button.text = _tr("護盾已啟用") if route.shield_armed else _tr("護盾 F")
 		rush_button.add_theme_color_override("font_disabled_color", AMBER if route.rush_active else FAINT)
 		shield_button.add_theme_color_override("font_disabled_color", MINT if route.shield_armed else FAINT)
 		var pulse := 0.84 + 0.16 * sin(float(Time.get_ticks_msec()) / 130.0)
@@ -1608,6 +1870,8 @@ func _finish_run() -> void:
 	var rank := "S" if ratio >= 1.0 else ("A" if ratio >= 0.9 else "B")
 	result_rank.text = rank
 	result_rank.add_theme_color_override("font_color", AMBER if rank == "S" else (MINT if rank == "A" else PAPER))
+	if result_stars != null:
+		result_stars.text = "★★★" if rank == "S" else ("★★☆" if rank == "A" else "★☆☆")
 	result_score_big.text = "0"
 	if reduced_motion:
 		result_score_big.text = str(route.score)
@@ -1623,7 +1887,7 @@ func _finish_run() -> void:
 		var clear_pct := int(round(100.0 * float(route.first_correct) / maxf(1.0, float(route.first_total))))
 		records.set_value("clear", key, maxi(int(records.get_value("clear", key, 0)), clear_pct))
 	var reward_lines: Array[String] = []
-	var coins_earned := route.perfects * 5 + 20 + (100 if rank == "S" else (50 if rank == "A" else 10))
+	var coins_earned := route.perfects * 5 + 20 + route.coins_collected * Route.COIN_VALUE + (100 if rank == "S" else (50 if rank == "A" else 10))
 	var xp_gain := route.score / 150 + route.perfects * 3 + (30 if rank == "S" else (15 if rank == "A" else 5))
 	_add_stat("total_runs", 1)
 	_add_stat("total_perfects", route.perfects)
@@ -1653,6 +1917,13 @@ func _finish_run() -> void:
 	var saved := playtest != null or records.save(records_path) == OK
 	result_record.text = _trf("NEW BEST %d", [now_best]) if route.score > old else _trf("BEST %d", [now_best])
 	result_reward.text = _trf("+%d COIN · EXP +%d", [coins_earned, xp_gain])
+	if route.coins_collected > 0:
+		result_reward.text += "  " + _trf("COINS +%d", [route.coins_collected * Route.COIN_VALUE])
+	if result_bar_fill != null:
+		var bar_fraction := clampf(float(route.first_correct) / maxf(1.0, float(route.first_total)), 0.0, 1.0)
+		result_bar_fill.size_flags_stretch_ratio = maxf(bar_fraction * 100.0, 0.001)
+		result_bar_rest.size_flags_stretch_ratio = maxf((1.0 - bar_fraction) * 100.0, 0.001)
+		result_bar_fill.color = AMBER if rank == "S" else (MINT if rank == "A" else PAPER)
 	if not saved:
 		result_record.text += " · !SAVE"
 	var whole_s := int(route.elapsed)
@@ -1664,17 +1935,15 @@ func _finish_run() -> void:
 		minutes, whole_s % 60, route.wrong + route.missed, route.sprint_hits,
 	])
 	var remaining := route.mistakes.keys().filter(func(k): return not route.recovered.has(k))
-	result_learning.text = ""
+	var learn_lines: Array[String] = []
 	if not route.recovered.is_empty():
-		result_learning.text = "OK " + " ".join(route.recovered.keys())
+		learn_lines.append("OK " + " ".join(route.recovered.keys().slice(0, 12)))
 	if not remaining.is_empty():
-		if not result_learning.text.is_empty():
-			result_learning.text += "\n"
-		result_learning.text += "X " + " ".join(remaining)
+		learn_lines.append("X " + " ".join(remaining.slice(0, 12)))
 	for line in reward_lines:
-		if not result_learning.text.is_empty():
-			result_learning.text += "\n"
-		result_learning.text += line
+		if learn_lines.size() < 5:
+			learn_lines.append(line)
+	result_learning.text = "\n".join(learn_lines.slice(0, 5))
 	result_learning.visible = not result_learning.text.is_empty()
 	var next_limit := 10 if route.romaji_mode else (ROUTE_KANA.size() if route.quick else Route.LENGTHS.size())
 	next_button.visible = not route.endless and route.route_id + 1 < next_limit

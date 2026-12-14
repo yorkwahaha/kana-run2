@@ -104,6 +104,15 @@
 - 留存：經驗等級、金幣與光環商店、成就、每日挑戰連續天數、每日三任務；入口集中在標題「修煉總覽」。
 - 驗證：`selftest.bat` 1285 項通過；Windows/Web 已重匯出。待辦：真人首玩校準新課程節奏、間隔重複排程、iOS 真機。
 
+## 第三輪豪華版 v1.1.0（2026-12-14）
+
+親驗截圖後推翻舊自評再改一輪：跑者放大三倍並改在閘門後繪製、石碑閘門立體化、金幣收集軌、連擊保鮮計時、
+3-2-1 倒數、hit-stop、腳步/金幣/FEVER 音效、十站 BGM 重編（響度 −12.9 dB）、緊湊控制坞（橫式 2×2）、
+設定新增兩段式清除紀錄。自評 91/100，分項與殘餘見 [商業化大改造驗收報告](COMMERCIAL_OVERHAUL.md)。
+驗證：`selftest.bat` EXIT=0（route 308、journey 75、playtest journey 30 等 486 項）、直橫截圖 103 項、
+Windows exe 冒煙存活、Web `kr2_1797238335616102900` 匯出＋HTTP 200。生成器：
+`tools/make_rebuild_arcade_music_v2.py`、`tools/make_rebuild_extra_sfx.py`。
+
 ## 下一輪交接提示詞
 
 請接手 `I:\Projects\Kana Run 2.0` 的 Godot 4.7.2 重製版《末班快線》。目前在第 5 階段。先看上面的固定中線錄影、共用距離測試及 [首次玩家驗收](REBUILD_FIRST_PLAYTEST.md)。工作樹有既有未提交修改，請沿用現況。

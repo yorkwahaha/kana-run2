@@ -244,6 +244,8 @@ func check_quick_journey() -> void:
 	click(game.title_settings_button)
 	check(game.settings_overlay.visible and game.music_slider != null and game.sfx_slider != null,
 		"title settings open with music and effects sliders")
+	check(game.reset_button != null and (game.reset_button.text.contains("RESET") or game.reset_button.text.contains("清除")),
+		"settings offer a two-step record reset")
 	game.music_slider.value = 3.0
 	check(is_equal_approx(game.music_offset_db, 3.0), "music slider applies its decibel offset live")
 	game.music_slider.value = 0.0
@@ -280,6 +282,8 @@ func check_quick_journey() -> void:
 	check(game.state == game.State.RUNNING and game.route.quick and game.route.gates.size() == 20
 		and not game.sprint_button.disabled and not game.guide_label.visible and game.voice.stream != null,
 		"arcade opens with an unassisted voiced gate and sprint immediately available")
+	check(game.intro_left > 0.0 and game.countdown_label.visible and game.route.progress == 0.0,
+		"the countdown holds the world at the start line before GO")
 	if not game.route.quick:
 		return
 	await snapshot("11-quick-opening")

@@ -106,20 +106,22 @@ func _draw() -> void:
 	var arrival_z: float = last_gate.distance_m + ARRIVAL_OFFSET - distance_m
 	if arrival_z < 34.0:
 		_draw_arrival(accent, _depth(arrival_z), 1.0 - smoothstep(12.0, 34.0, arrival_z))
+	_draw_coins(distance_m)
 	if not arrived:
 		var following: Dictionary = route.next_visible()
 		if not following.is_empty():
 			_draw_gate(following, _depth(following.distance_m - distance_m), true)
-		_draw_gate(gate, _depth(gate.distance_m - distance_m), false)
 	if not impact.is_empty() and not reduced_motion:
 		var hit_gate: Dictionary = route.gates[impact.index]
 		var passed: float = distance_m - hit_gate.distance_m
-		var opacity := 1.0 - smoothstep(0.0, 3.8 if route.quick else 2.1, passed)
+		var opacity := 1.0 - smoothstep(0.1, 1.1 if route.quick else 0.95, passed)
 		if opacity > 0.0 and impact_age < 0.36:
 			var broken_lane: int = impact.selected_lane if route.quick and impact.ok else -1
-			_draw_gate(hit_gate, _depth(-passed), false, opacity * (1.0 - smoothstep(0.15, 0.36, impact_age)), broken_lane)
+			_draw_gate(hit_gate, _depth(maxf(-passed, -2.0)), false, opacity * (1.0 - smoothstep(0.15, 0.36, impact_age)), broken_lane)
 	_draw_speed_lines()
 	_draw_runner()
+	if not arrived:
+		_draw_gate(gate, _depth(gate.distance_m - distance_m), false)
 	_draw_impact()
 	_draw_wrong_flash()
 	_draw_top_shade()
@@ -137,6 +139,19 @@ func _draw_station() -> void:
 	var margin := _short * 0.042
 	draw_texture_rect_region(skyline, Rect2(-margin, 0.0, size.x + margin * 2.0, size.y), Rect2(source, crop))
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.14))
+	# Haze band softens the seam between the painted skyline and the
+	# procedural street wall that converges to the same horizon.
+	var hz := size.y * 0.474
+	var haze_top := hz - size.y * 0.11
+	var haze_bot := hz + size.y * 0.15
+	draw_polygon(PackedVector2Array([
+		Vector2(-margin, haze_top), Vector2(size.x + margin, haze_top),
+		Vector2(size.x + margin, hz), Vector2(-margin, hz),
+	]), PackedColorArray([Color(INK, 0.0), Color(INK, 0.0), Color(INK, 0.38), Color(INK, 0.38)]))
+	draw_polygon(PackedVector2Array([
+		Vector2(-margin, hz), Vector2(size.x + margin, hz),
+		Vector2(size.x + margin, haze_bot), Vector2(-margin, haze_bot),
+	]), PackedColorArray([Color(INK, 0.38), Color(INK, 0.38), Color(INK, 0.0), Color(INK, 0.0)]))
 	if not running:
 		_draw_top_shade()
 
@@ -185,7 +200,7 @@ func _draw_street(distance_m: float, theme: Dictionary) -> void:
 				_draw_wall(wall, near, far, 0.0, 0.065, theme.brick)
 				_draw_wall(wall, near, far, 0.064, 0.078, theme.trim)
 				continue
-			var height: float = theme.height + 0.039 * posmod(bay + int(side), 3)
+			var height: float = theme.height + 0.039 * posmod(bay + int(side), 3) + 0.021 * posmod(bay * 5 + int(side), 4)
 			var brick: Color = theme.brick if posmod(bay + int(side), 3) == 0 else theme.wall
 			_draw_wall(wall, near, far, 0.0, height, brick)
 			_draw_wall(wall, near, far, 0.01, height, Color(0.86, 0.94, 1.0, 0.53), SIDING_PAINT)
@@ -197,10 +212,37 @@ func _draw_street(distance_m: float, theme: Dictionary) -> void:
 				var window_near := _depth(maxf(z + spacing * 0.18, NEAR_Z))
 				var window_far := _depth(z + spacing * 0.79)
 				var lit := posmod(bay * 3 + int(side), 5) < 3
-				var glass: Color = theme.glass if lit else Color("446272")
+				var glass: Color = theme.glass.lightened(0.09 * float(posmod(bay * 7 + int(side), 3))) if lit else Color("3c5462")
 				_draw_wall(wall, window_near, window_far, 0.122, 0.314, Color("101e25"))
-				_draw_wall(wall, _depth(maxf(z + spacing * 0.22, NEAR_Z)), _depth(maxf(z + spacing * 0.75, NEAR_Z)), 0.142, 0.295, glass, WINDOW_PAINT)
-				for mullion in [0.35, 0.49, 0.62]:
+				_draw_wall(wall, _depth(maxf(z + spacing * 0.22, NEAR_Z)), _depth(maxf(z + spacing * 0.75, NEAR_Z)), 0.142, 0.295, glass)
+				var bay_kind: int = posmod(bay * 7 + int(side) * 3, 10)
+				if bay_kind == 3:
+					for slat in 4:
+						var slat_a := 0.16 + 0.035 * float(slat)
+						_draw_wall(wall, _depth(maxf(z + spacing * 0.24, NEAR_Z)), _depth(z + spacing * 0.73), slat_a, slat_a + 0.018, Color("7d8f96"))
+				elif bay_kind == 8:
+					_draw_wall(wall, window_near, window_far, 0.0, 0.115, Color("101e25"))
+					_draw_wall(wall, _depth(maxf(z + spacing * 0.30, NEAR_Z)), _depth(z + spacing * 0.66), 0.055, 0.10, glass.lightened(0.1))
+				if bay_kind <= 2:
+					var awn_out: float = wall - side * 0.26
+					_draw_street_face(PackedVector2Array([
+						_mark(wall, window_near) - Vector2(0, size.y * window_near * 0.335),
+						_mark(wall, window_far) - Vector2(0, size.y * window_far * 0.335),
+						_mark(awn_out, window_far) - Vector2(0, size.y * window_far * 0.298),
+						_mark(awn_out, window_near) - Vector2(0, size.y * window_near * 0.298),
+					]), window_near, window_far, theme.trim.lightened(0.22), Rect2())
+					_draw_wall(wall, window_near, window_far, 0.315, 0.338, Color(theme.lamp, 0.75))
+				if posmod(bay * 2 + int(side), 4) == 0:
+					var sign_depth := _depth(maxf(z + spacing * 0.52, NEAR_Z))
+					var sign_alpha := smoothstep(0.19, 0.37, sign_depth) * 0.92
+					if sign_alpha > 0.03:
+						var sign_anchor := _mark(side * 1.82, sign_depth)
+						var sign_size := Vector2(_short * sign_depth * 0.052, _short * sign_depth * 0.16)
+						var sign_rect := Rect2(Vector2(sign_anchor.x - sign_size.x * 0.5, sign_anchor.y - size.y * sign_depth * 0.405), sign_size)
+						draw_rect(sign_rect, Color(theme.lamp, sign_alpha * 0.88))
+						draw_rect(sign_rect, Color("101e25", sign_alpha), false, maxf(1.0, _short * sign_depth * 0.004), true)
+						draw_line(sign_rect.get_center() + Vector2(0, -sign_size.y * 0.28), sign_rect.get_center() + Vector2(0, sign_size.y * 0.28), Color("101e25", sign_alpha * 0.55), maxf(1.0, _short * sign_depth * 0.006), true)
+				for mullion in ([] if bay_kind == 3 else [0.35, 0.49, 0.62]):
 					var mullion_z: float = z + spacing * mullion
 					if mullion_z < NEAR_Z:
 						continue
@@ -290,6 +332,16 @@ func _draw_platform_posts(distance_m: float, lamp_color: Color) -> void:
 				draw_line(glass.position + Vector2(glass.size.x * 0.52, 0),
 					glass.position + Vector2(glass.size.x * 0.52, glass.size.y),
 					Color("6a4a3c", fade * 0.72), maxf(1.0, width * 0.15), true)
+				var pool := Vector2(_short * depth * 0.30, _short * depth * 0.20)
+				draw_polygon(PackedVector2Array([
+					base + Vector2(-side * pool.x * 0.30, -pool.y * 0.04),
+					base + Vector2(side * pool.x * 0.16, -pool.y * 0.04),
+					base + Vector2(-side * pool.x * 0.18, pool.y),
+					base + Vector2(-side * pool.x * 0.85, pool.y),
+				]), PackedColorArray([
+					Color(lamp_color, fade * 0.13), Color(lamp_color, fade * 0.13),
+					Color(lamp_color, 0.0), Color(lamp_color, 0.0),
+				]))
 
 func _draw_platform_rails(near: Vector2, far: Vector2, near_size: float, far_size: float, near_fade: float, far_fade: float) -> void:
 	for height in [0.042, 0.095]:
@@ -319,8 +371,40 @@ func _draw_track(accent: Color, distance_m: float) -> void:
 		var alpha := 0.54 * smoothstep(0.15, 0.79, near)
 		for seam in [-0.5, 0.5]:
 			draw_line(_mark(seam, far), _mark(seam, near), Color(accent, alpha), maxf(1.0, _short * far * 0.006), true)
+		# Wet-road puddle catching the lamp light, deterministic per dash.
+		if posmod(dash * 3, 4) == 0 and near > 0.30:
+			var puddle_lane := float(posmod(dash, 3) - 1) + (0.28 if posmod(dash, 2) == 0 else -0.28)
+			var puddle := _mark(puddle_lane, 0.5 * (near + far))
+			var puddle_r := _lane_width * near * 0.30
+			draw_set_transform(puddle, 0.0, Vector2(1.0, 0.20))
+			draw_circle(Vector2.ZERO, puddle_r, Color(PAPER, 0.10 * smoothstep(0.30, 0.85, near)), true, -1.0, true)
+			draw_set_transform(Vector2.ZERO)
+		# Faint centre chevron pointing down-track.
+		var apex := _mark(0.0, far) + Vector2(0, -_short * far * 0.016)
+		var wing := _lane_width * far * 0.15
+		draw_polyline(PackedVector2Array([
+			apex + Vector2(-wing, _short * far * 0.028), apex, apex + Vector2(wing, _short * far * 0.028)]),
+			Color(accent, alpha * 0.55), maxf(1.0, _short * far * 0.005), true)
+	if not reduced_motion:
+		_draw_petals(distance_m)
 	var edge_color := Color(accent, 0.33 if route.sprinting else 0.16)
 	draw_line(_mark(-1.5, 1), _mark(1.5, 1), edge_color, _short * 0.003, true)
+
+func _draw_petals(distance_m: float) -> void:
+	# Cherry petals streaming past the camera sell ground speed in the
+	# foreground, where the road surface alone reads still in portrait.
+	for i in 14:
+		var cycle := fposmod(distance_m * 0.045 + float(i) * 0.618, 1.0)
+		var y := lerpf(_horizon + _short * 0.06, size.y * 0.98, pow(cycle, 1.55))
+		var sway := sin(float(i) * 2.7 + distance_m * 0.22 + cycle * 9.0)
+		var x := size.x * 0.5 + sway * size.x * (0.06 + 0.34 * cycle) * (1.0 if i % 2 == 0 else -1.0)
+		var petal_r := _short * (0.0035 + 0.009 * cycle)
+		var alpha := 0.55 * sin(PI * clampf(cycle, 0.0, 1.0))
+		if alpha <= 0.02 or petal_r < 1.0:
+			continue
+		draw_set_transform(Vector2(x, y), float(i) + distance_m * 0.35, Vector2(1.0, 0.55))
+		draw_circle(Vector2.ZERO, petal_r, Color("ffb7c5", alpha), true, -1.0, true)
+		draw_set_transform(Vector2.ZERO)
 
 func _draw_arrival(color: Color, depth: float, opacity: float) -> void:
 	var open := 1.0 if reduced_motion else lerpf(0.75, 1.0, smoothstep(0.0, 0.78, arrival_age))
@@ -335,30 +419,91 @@ func _draw_arrival(color: Color, depth: float, opacity: float) -> void:
 		draw_line(side - Vector2(0, height * 0.46), side + Vector2(direction * width, -height * 0.46),
 			Color(color, opacity * 0.72), _short * 0.018 * depth, true)
 
+func _draw_coins(distance_m: float) -> void:
+	if route == null:
+		return
+	var t: float = route.elapsed
+	for coin in route.coins:
+		if bool(coin.taken):
+			continue
+		var z: float = float(coin.distance_m) - distance_m
+		if z < -2.0 or z > 72.0:
+			continue
+		var depth := _depth(maxf(z, NEAR_Z))
+		if depth < 0.15:
+			continue
+		var lane_x := float(coin.lane) - 1.0
+		var ground := _mark(lane_x, depth)
+		var radius := _lane_width * depth * 0.155
+		if radius < 1.5:
+			continue
+		var bob := 0.0 if reduced_motion else sin(t * 4.2 + float(coin.phase)) * _short * depth * 0.006
+		var center := ground - Vector2(0, _short * depth * 0.085 + bob)
+		draw_set_transform(ground, 0.0, Vector2(1.0, 0.30))
+		draw_circle(Vector2.ZERO, radius * 0.95, Color(0, 0, 0, 0.28 * depth), true, -1.0, true)
+		draw_set_transform(Vector2.ZERO)
+		var squash := 1.0 if reduced_motion else 0.30 + 0.70 * absf(cos(t * 3.1 + float(coin.phase) * 1.7))
+		draw_set_transform(center, 0.0, Vector2(squash, 1.0))
+		draw_circle(Vector2.ZERO, radius, Color("8a5410", 0.95 * depth), true, -1.0, true)
+		draw_circle(-Vector2(radius * 0.10, radius * 0.12), radius * 0.86, Color("ffb340", 0.98 * depth), true, -1.0, true)
+		draw_circle(-Vector2(radius * 0.16, radius * 0.22), radius * 0.58, Color("ffd98a", 0.95 * depth), true, -1.0, true)
+		draw_arc(Vector2.ZERO, radius * 0.70, 0.4, PI * 1.25, 20, Color("fff3cf", 0.85 * depth), maxf(1.0, radius * 0.10), true)
+		draw_set_transform(Vector2.ZERO)
+
 func _draw_gate(gate: Dictionary, depth: float, preview: bool, opacity := 1.0, broken_lane := -1) -> void:
 	var accent: Color = PHASE_COLORS[gate.section]
 	var gate_w := _lane_width * 0.92 * depth
 	var gate_h := minf(_short * 0.168, (_contact - _horizon) * 0.346) * depth
 	var base := _mark(0, depth).y
 	draw_line(_mark(-1.49, depth), _mark(1.49, depth), Color(accent, 0.33 * opacity), _short * 0.005 * depth, true)
+	draw_set_transform(Vector2(_mark(0, depth).x, base), 0.0, Vector2(1.0, 0.16))
+	draw_circle(Vector2.ZERO, gate_w * 1.62, Color(0, 0, 0, 0.30 * opacity * minf(depth, 1.2)), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)
+	var fill_alpha := opacity * (0.52 if preview else 0.96)
 	for i in 3:
 		if i == broken_lane:
 			continue
 		var x := _mark(float(i - 1), depth).x
 		var x1 := x - gate_w * 0.5
 		var x2 := x + gate_w * 0.5
+		var taper := gate_w * 0.09
+		var x1t := x1 + taper
+		var x2t := x2 - taper
 		var y1 := base - gate_h
 		var notch := gate_h * 0.12
-		var outline := PackedVector2Array([Vector2(x1, y1 + notch), Vector2(x1 + notch, y1),
-			Vector2(x2 - notch, y1), Vector2(x2, y1 + notch), Vector2(x2, base),
-			Vector2(x1, base), Vector2(x1, y1 + notch)])
 		var guided: bool = gate.guide and i == gate.target and not preview
 		var lined_up: bool = not preview and i == route.target_lane
 		var color := AMBER if guided else accent
-		draw_colored_polygon(outline, Color(Color("263c43") if guided else INK, 0.93 * opacity))
-		draw_polyline(outline, Color(color, opacity * (0.45 if preview else (1.0 if guided or lined_up else 0.70))),
-			maxf(1.0, _short * depth * (0.004 if lined_up else 0.0027)), true)
+		var top_fill := Color("3d5a63") if guided else Color("2b444d")
+		var bottom_fill := Color("1d2f36") if guided else Color("101e24")
+		var outline := PackedVector2Array([Vector2(x1t, y1 + notch), Vector2(x1t + notch, y1),
+			Vector2(x2t - notch, y1), Vector2(x2t, y1 + notch), Vector2(x2, base),
+			Vector2(x1, base), Vector2(x1t, y1 + notch)])
+		draw_polygon(outline, PackedColorArray([
+			Color(top_fill, fill_alpha), Color(top_fill.lightened(0.18), fill_alpha), Color(top_fill.lightened(0.18), fill_alpha),
+			Color(top_fill, fill_alpha), Color(bottom_fill, fill_alpha), Color(bottom_fill, fill_alpha), Color(top_fill, fill_alpha)]))
+		var inset_x := gate_w * 0.075
+		var inset_y := gate_h * 0.10
+		var inner := PackedVector2Array([
+			Vector2(x1t + inset_x, y1 + notch + inset_y), Vector2(x2t - inset_x, y1 + notch + inset_y),
+			Vector2(x2 - inset_x * 1.25, base - inset_y), Vector2(x1 + inset_x * 1.25, base - inset_y)])
+		draw_polygon(inner, PackedColorArray([
+			Color(color, opacity * (0.16 if lined_up or guided else 0.07)), Color(color, opacity * (0.16 if lined_up or guided else 0.07)),
+			Color(color, opacity * 0.03), Color(color, opacity * 0.03)]))
+		draw_polyline(outline, Color(color, opacity * (0.45 if preview else (1.0 if guided or lined_up else 0.72))),
+			maxf(1.0, _short * depth * (0.0055 if lined_up or guided else 0.0032)), true)
+		draw_line(Vector2(x1t + notch, y1), Vector2(x2t - notch, y1), Color(PAPER, opacity * 0.35), maxf(1.0, _short * depth * 0.0022), true)
+		var plinth_h := gate_h * 0.085
+		draw_polygon(PackedVector2Array([
+			Vector2(x1 - gate_w * 0.03, base), Vector2(x2 + gate_w * 0.03, base),
+			Vector2(x2 + gate_w * 0.055, base + plinth_h), Vector2(x1 - gate_w * 0.055, base + plinth_h),
+		]), PackedColorArray([Color(bottom_fill, fill_alpha), Color(bottom_fill, fill_alpha),
+			Color(INK, fill_alpha * 0.9), Color(INK, fill_alpha * 0.9)]))
 		draw_rect(Rect2(x1, base - notch * 0.64, gate_w, notch * 0.64), Color(color, opacity * (0.85 if lined_up or guided else 0.28)))
+		var lamp_r := maxf(1.0, gate_w * 0.032)
+		for lamp_x in [x1t + notch * 1.15, x2t - notch * 1.15]:
+			draw_circle(Vector2(lamp_x, y1 + notch * 1.35), lamp_r * 1.9, Color(color, opacity * 0.18), true, -1.0, true)
+			draw_circle(Vector2(lamp_x, y1 + notch * 1.35), lamp_r, Color(color, opacity * (0.55 if preview else 0.95)), true, -1.0, true)
 		var font := KANA_FONT
 		var font_size := roundi(minf(gate_h * 0.63, gate_w * 0.77))
 		var kana: String = gate.choices[i]
@@ -367,24 +512,32 @@ func _draw_gate(gate: Dictionary, depth: float, preview: bool, opacity := 1.0, b
 			font_size -= 2
 			metrics = font.get_string_size(kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		var baseline := Vector2(x - metrics.x * 0.5, y1 + gate_h * 0.50 + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
+		draw_string(font, baseline + Vector2(font_size * 0.045, font_size * 0.05), kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(INK, opacity * 0.55))
 		draw_string(font, baseline, kana, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(PAPER, opacity * (0.78 if preview else 1.0)))
 
 func _draw_runner() -> void:
 	var x := _mark(route.lane - 1.0, 1.0).x
-	var foot := Vector2(x, _contact + _short * 0.052)
-	var scale_factor := _short * 0.209 / Runner.CELL.y
+	var foot := Vector2(x, _contact + _short * 0.048)
+	var scale_factor := size.y * 0.345 / Runner.CELL.y
+	var hero_h := Runner.CELL.y * scale_factor * 0.80
+	var hero_w := Runner.CELL.x * scale_factor * 0.48
+	var runner_alpha := 1.0
+	if arrived:
+		runner_alpha = 1.0 - smoothstep(0.15, 0.45, arrival_age)
+	if runner_alpha <= 0.01:
+		return
+	var aura_center := foot - Vector2(0, hero_h * 0.46)
+	# Ground the hero with a soft contact shadow sized to the figure.
+	draw_set_transform(foot, 0.0, Vector2(1.0, 0.26))
+	draw_circle(Vector2.ZERO, hero_w * 0.62, Color(0, 0, 0, 0.42 * runner_alpha), true, -1.0, true)
+	draw_circle(Vector2.ZERO, hero_w * 0.40, Color(0, 0, 0, 0.35 * runner_alpha), true, -1.0, true)
 	if aura_color.a > 0.03:
-		var aura_center := foot - Vector2(0, _short * 0.097)
-		draw_circle(aura_center, _short * 0.105, Color(aura_color, 0.08), true, -1.0, true)
-		draw_arc(aura_center, _short * 0.105, 0, TAU, 40, Color(aura_color, 0.38), _short * 0.004, true)
-	if route.shield_armed:
-		var center := foot - Vector2(0, _short * 0.097)
-		draw_circle(center, _short * 0.094, Color(MINT, 0.13), true, -1.0, true)
-		draw_arc(center, _short * 0.094, 0, TAU, 32, Color(MINT, 0.8), _short * 0.006, true)
-	# Keep the character unambiguous against the road even at the edge lane.
-	draw_set_transform(foot, 0.0, Vector2(1.0, 0.30))
-	draw_circle(Vector2.ZERO, _short * 0.047, Color(INK, 0.81), true, -1.0, true)
+		draw_arc(Vector2.ZERO, hero_w * 0.66, 0, TAU, 40, Color(aura_color, 0.20 * runner_alpha), _short * 0.0035, true)
 	draw_set_transform(Vector2.ZERO)
+	if route.shield_armed:
+		draw_circle(aura_center, hero_h * 0.52, Color(MINT, 0.10 * runner_alpha), true, -1.0, true)
+		draw_arc(aura_center, hero_h * 0.52, 0, TAU, 40, Color(MINT, 0.65 * runner_alpha), _short * 0.0045, true)
+		draw_arc(aura_center, hero_h * 0.57, 0.5, PI * 1.25, 28, Color(MINT, 0.30 * runner_alpha), _short * 0.0028, true)
 	var anim: Dictionary = Runner.ANIMATIONS.run
 	var animation_time: float = route.distance_m / Route.BASE_SPEED
 	if impact_age < 0.53 and not impact.is_empty():
@@ -401,12 +554,13 @@ func _draw_runner() -> void:
 	var row := tile / Runner.GRID.x
 	var source := Rect2(Vector2(col, row) * Runner.CELL, Runner.CELL)
 	var lean := 0.0 if reduced_motion else clampf(float(route.target_lane) - route.lane, -1.0, 1.0) * 0.13
+	var tint := Color(1, 1, 1, runner_alpha)
 	if not is_zero_approx(lean):
 		draw_set_transform(foot, lean, Vector2.ONE)
-		draw_texture_rect_region(Runner.TEXTURE, Rect2(-Runner.SOLE * scale_factor, Runner.CELL * scale_factor), source)
+		draw_texture_rect_region(Runner.TEXTURE, Rect2(-Runner.SOLE * scale_factor, Runner.CELL * scale_factor), source, tint)
 		draw_set_transform(Vector2.ZERO)
 	else:
-		draw_texture_rect_region(Runner.TEXTURE, Rect2(foot - Runner.SOLE * scale_factor, Runner.CELL * scale_factor), source)
+		draw_texture_rect_region(Runner.TEXTURE, Rect2(foot - Runner.SOLE * scale_factor, Runner.CELL * scale_factor), source, tint)
 
 func _draw_speed_lines() -> void:
 	if reduced_motion or route == null:
@@ -475,13 +629,15 @@ func _draw_stone_fragments(lane: float) -> void:
 	var color := AMBER if surge or impact.sprint or impact.rush or impact.get("perfect", false) else MINT
 	var fade := (1.0 - t) * (1.0 - t)
 	var power := 1.35 if surge else 1.0
-	draw_arc(center, scale_px * lerpf(0.04, 0.16, t) * power, 0, TAU, 28, Color(color, fade * 0.85),
-		scale_px * 0.007, true)
+	draw_arc(center, scale_px * lerpf(0.04, 0.13, t) * power, 0, TAU, 28, Color(color, fade * 0.35),
+		scale_px * 0.004, true)
 	var count := 17 if surge else 11
 	for i in count:
 		var direction := Vector2.from_angle(float(i) * TAU / count + impact.index * 0.71)
 		var speed := 0.82 + (i % 4) * 0.14
 		var tip := center + direction * scale_px * lerpf(0.022, 0.19, t) * speed * power
+		tip.y += scale_px * t * t * 0.085
 		var edge := direction.orthogonal() * scale_px * (0.008 + (i % 3) * 0.003)
 		var tail := tip - direction * scale_px * 0.045
+		tail.y += scale_px * t * t * 0.085
 		draw_colored_polygon(PackedVector2Array([tip + edge, tip - edge, tail]), Color(color, fade))
