@@ -1,15 +1,23 @@
-"""Copy + downsize the hand-made art (屁卡手, box: /workspace/kana-run-2.0/art) into res://art/.
+"""Stage legacy art and its manifest in a new scratch directory.
 Run on the box:  python3 tools/import_art.py /workspace/kana-run-2.0/art
 - big props / backgrounds are shrunk to a sensible on-screen size (web pck size)
 - runner sheets are scaled x0.75 (anchors scaled too) and their JSON is baked into
   scripts/art_manifest.gd (JSON files are not exported by default)
 - every texture gets a .import with lossy compression (+mipmaps for 3D)"""
-import sys, os, json, shutil, glob
+import sys, os, json, glob, tempfile
+from pathlib import Path
 from PIL import Image
-SRC = sys.argv[1] if len(sys.argv) > 1 else "/workspace/kana-run-2.0/art"
+SRC = str(Path(sys.argv[1] if len(sys.argv) > 1 else "/workspace/kana-run-2.0/art").resolve())
 A = SRC + "/assets"
+if not Path(A).is_dir():
+    sys.exit(f"Legacy assets not found: {A}")
+scratch = Path(__file__).resolve().parents[1] / "scratch"
+scratch.mkdir(exist_ok=True)
+destination = tempfile.mkdtemp(prefix="legacy-art-", dir=scratch)
+os.chdir(destination)
+Path("scripts").mkdir()
+print(f"Staging legacy art in {destination}")
 OUT = "art"
-shutil.rmtree(OUT, ignore_errors=True)
 files = []  # (res path, mipmaps, lossy)
 
 def put(src, dst, max_side=None, scale=None, mip=False, lossy=True, rgb=False):

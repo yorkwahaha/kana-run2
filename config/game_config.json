@@ -7,7 +7,7 @@
     "wrong_hit_speed_factor": 0.5,
     "default_mode": "race",
     "step_kmh": 5.0,
-    "step_wrong_halves_target": true
+    "step_wrong_halves_target": false
   },
   "lanes": {
     "count": 3,
@@ -21,6 +21,7 @@
     "max_hp": 100,
     "wrong_damage": 35,
     "miss_damage": 0,
+    "correct_heal": 5,
     "damage_reduction_pct": 0,
     "delayed_bar_wait_s": 0.45,
     "delayed_bar_drain_per_s": 60
@@ -31,12 +32,8 @@
     "spawn_ahead_m": 80.0
   },
   "feedback": {
-    "screen_shake_on_normal_hit": false,
-    "glow_strength": 4.0,
-    "knockback_distance_m": 7.0,
-    "fov_punch_deg": 4.0,
-    "music": "res://audio/music/dash.mp3",
-    "music_volume_db": -12.0
+    "music": "dash",
+    "music_volume_db": -8.0
   },
   "dev": {
     "timing_mode": false
@@ -44,6 +41,7 @@
   "levels": [
     {
       "id": "1-1",
+      "star3_bonus_s": 2,
       "name": "1-1 あ行",
       "script": "hira",
       "zone": 1,
@@ -1669,6 +1667,12 @@
       "フ",
       "ラ"
     ],
+    "ラ": [
+      "ヌ",
+      "ス",
+      "フ",
+      "ラ"
+    ],
     "ア": [
       "ア",
       "マ",
@@ -1699,10 +1703,6 @@
       "レ",
       "ロ"
     ]
-  },
-  "unlock": {
-    "_note": "stages unlock in list order; a stage may set unlock_after to another id. Katakana starts after the hiragana zone-1 boss.",
-    "sequential": true
   },
   "hints": {
     "romaji_first_n": 3,

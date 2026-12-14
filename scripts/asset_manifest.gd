@@ -153,5 +153,5 @@ const FONT_UI := preload("res://assets/fonts/ui.ttf")
 ## Noto Sans TC (OFL) subset, weight 800: ASCII + kana + HUD Chinese (聽音模式, 連擊 ...).
 ## The copied 1.0 subset fonts lack 模. Regenerate with tools/make_hud_font.py.
 const FONT_HUD := preload("res://assets/fonts/hud_cjk.ttf")
-const FONT_HUD_SC := preload("res://assets/fonts/hud_sc.ttf")
+const FONT_HUD_SC := preload("res://assets/fonts/hud_noto_sc.ttf")
 const CONFIG_JSON := preload("res://config/game_config.json")

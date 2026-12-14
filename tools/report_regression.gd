@@ -69,8 +69,8 @@ func run() -> void:
 	drag.position = Vector2(200, 110); g._touch(drag)
 	check(g.lane == 2, "deliberate horizontal drag still switches lane")
 	g.save.path = "user://missing-report-directory/save.json"
-	g.elapsed = 30; g._finish(true)
-	check(g.lbl_result.text.contains("再快 2.00 秒可達 3 星"), "result gives an exact next-star time goal")
+	g.elapsed = float(g.lvl.star3_s) + 2.0; g._finish(true)
+	check(g.lbl_card_time_sub.text.contains("再快 2.00 秒可達 3 星"), "result gives an exact next-star time goal")
 	check(g.lbl_result_heading.text.contains("未存檔"), "failed save is visible on results")
 	g.show_select()
 	check(g.lbl_points.text.contains("未存檔"), "returning to menu preserves unsaved warning")

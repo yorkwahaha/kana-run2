@@ -22,8 +22,8 @@ C_WHITE = (240, 245, 255, 255)
 C_GRAY_TEXT = (140, 145, 175, 255)
 
 def round_rect(draw, bbox, radius, fill=None, outline=None, width=1):
-    x0, y0, x1, y1 = bbox
-    draw.rounded_rectangle([x0, y0, x1, y1], radius=radius, fill=fill, outline=outline, width=width)
+    # Station signs are hard rectangles. Radius is ignored on purpose.
+    draw.rectangle(list(bbox), fill=fill, outline=outline, width=width)
 
 # ==========================================
 # 1. MENU BACKGROUNDS (select_bg, result_bg)
@@ -31,33 +31,11 @@ def round_rect(draw, bbox, radius, fill=None, outline=None, width=1):
 def build_menu_backgrounds():
     w, h = 646, 1400
     for name, accent in [("select_bg.png", C_CYAN), ("result_bg.png", C_MAGENTA)]:
-        im = Image.new("RGBA", (w, h), (10, 9, 20, 255))
+        im = Image.new("RGBA", (w, h), (12, 14, 22, 255))
         draw = ImageDraw.Draw(im)
         
-        # Subtle vertical dark gradient
-        for y in range(h):
-            t = y / float(h)
-            r = int(10 * (1 - t) + 18 * t)
-            g = int(9 * (1 - t) + 14 * t)
-            b = int(20 * (1 - t) + 36 * t)
-            draw.line([0, y, w, y], fill=(r, g, b, 255))
-        
-        # Cyber grid pattern in background
-        for y in range(0, h, 32):
-            draw.line([0, y, w, y], fill=(accent[0]//6, accent[1]//6, accent[2]//6, 40))
-        for x in range(0, w, 32):
-            draw.line([x, 0, x, h], fill=(accent[0]//6, accent[1]//6, accent[2]//6, 40))
-        
-        # Outer arcade chassis beveled borders
-        draw.rectangle([0, 0, w-1, h-1], outline=(30, 26, 50, 255), width=8)
-        draw.rectangle([8, 8, w-9, h-9], outline=(accent[0]//3, accent[1]//3, accent[2]//3, 160), width=2)
-        
-        # Corner brackets
-        corner_len = 40
-        for cx, cy, sx, sy in [(12, 12, 1, 1), (w-13, 12, -1, 1), (12, h-13, 1, -1), (w-13, h-13, -1, -1)]:
-            draw.line([cx, cy, cx + corner_len * sx, cy], fill=accent, width=3)
-            draw.line([cx, cy, cx, cy + corner_len * sy], fill=accent, width=3)
-            draw.point([cx + 6 * sx, cy + 6 * sy], fill=C_WHITE)
+        draw.rectangle([0, 0, w - 1, h - 1], outline=accent, width=6)
+        draw.rectangle([10, 10, w - 11, h - 11], outline=(30, 26, 50, 255), width=2)
             
         # Top banner frame
         draw.rectangle([24, 24, w-25, 110], fill=(16, 14, 30, 230), outline=(50, 45, 80, 255), width=2)

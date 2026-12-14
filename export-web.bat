@@ -10,5 +10,12 @@ if errorlevel 1 exit /b %ERRORLEVEL%
 if errorlevel 1 exit /b %ERRORLEVEL%
 python tools\cachebust.py
 if errorlevel 1 exit /b %ERRORLEVEL%
+if not exist build\web\licenses mkdir build\web\licenses
+copy /Y assets\fonts\OFL-NotoSansTC.txt build\web\licenses\ >nul
+if errorlevel 1 exit /b %ERRORLEVEL%
+copy /Y art\fonts\OFL-ZenMaruGothic.txt build\web\licenses\ >nul
+if errorlevel 1 exit /b %ERRORLEVEL%
+copy /Y docs\licenses\Godot-*.txt build\web\licenses\ >nul
+if errorlevel 1 exit /b %ERRORLEVEL%
 for %%F in (build\web\kr2_*.pck) do echo pck size: %%~zF bytes
 exit /b %ERRORLEVEL%

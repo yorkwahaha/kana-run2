@@ -28,7 +28,7 @@ void fragment() {
 	// Stepped radial streaks along angle
 	float sector = floor(angle * (line_density / 6.2831853));
 	float noise = hash(sector + floor(TIME * time_speed));
-	float streak = step(0.42, noise) * pow(noise, 1.5);
+	float streak = step(0.58, noise) * pow(noise, 1.8);
 
 	// Radial mask: 0 at center (inner_radius), 1 toward outer edges
 	float radial_mask = smoothstep(inner_radius, outer_radius, dist);

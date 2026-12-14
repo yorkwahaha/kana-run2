@@ -123,7 +123,7 @@ func mode_unit_tests() -> void:
 	var ok := true
 	var prev := ""
 	for i in 200:
-		var r := Rules.make_row(["あ","い","う","え","お"], prev, rng)
+		var r := Rules.make_row_ex(["あ","い","う","え","お"], "", prev, -1, rng)
 		var k: Array = r.kana
 		if k.size() != 3 or r.target < 0 or k[r.target] == prev: ok = false
 		if k[0] == k[1] or k[1] == k[2] or k[0] == k[2]: ok = false
@@ -501,7 +501,7 @@ func mode_game_tests(g) -> void:
 	g.set_level(0); g.reset_run(); g.start_run()
 	while g.correct < int(g.lvl.target_correct): _answer(g, "correct")
 	g._tick(0.0)
-	check(g.lbl_result.text.contains("點放模式"), "results show mode")
+	check(g.res_chip_stage.text.contains("點放模式"), "results show mode")
 	var j = JSON.parse_string(FileAccess.get_file_as_string(g.last_saved_path))
 	check(j is Dictionary and j.mode == "step", "timing JSON records mode")
 	check(j.distance == g.distance and int(j.target_correct) == int(g.lvl.target_correct) and j.has("points"), "timing JSON records distance / target / points")
@@ -529,6 +529,22 @@ func shop_tests(g) -> void:
 	check(s.is_aura_unlocked("cyan"), "cyan aura is now unlocked")
 	s.equip_aura("cyan")
 	check(s.get_equipped_aura() == "cyan", "equipped aura changes to cyan")
+
+	# Stone material & stage theme persistence
+	check(s.get_equipped_stone() == "slate", "default stone style is slate")
+	check(s.get_equipped_stage() == "cyber_tokyo", "default stage theme is cyber_tokyo")
+	check(not s.is_stone_unlocked("obsidian"), "obsidian stone locked by default")
+	check(not s.is_stage_unlocked("synth_sunset"), "synth_sunset stage locked by default")
+	s.add_points(140)
+	check(s.unlock_stone("obsidian", 60), "unlocks obsidian stone for 60 pts")
+	s.equip_stone("obsidian")
+	check(s.get_equipped_stone() == "obsidian", "equips obsidian stone")
+	check(s.unlock_stage("synth_sunset", 80), "unlocks synth_sunset stage for 80 pts")
+	s.equip_stage("synth_sunset")
+	check(s.get_equipped_stage() == "synth_sunset", "equips synth_sunset stage")
+	check(s.points() == 150, "points balance remains accurate after stone+stage purchase")
+	g._apply_upgrades_from_save()
+	check(g.STONE_STYLES.size() == 4 and g.STAGE_THEMES.size() == 4, "shop defines 4 stone styles and 4 stage themes")
 
 	# Tactical upgrades purchase
 	check(s.get_upgrade_level("hp_level") == 0, "HP upgrade starts at Lv.0")
@@ -568,10 +584,22 @@ func shop_tests(g) -> void:
 
 	# Shop UI dialog tests
 	g.show_select()
-	check(g.btn_shop != null and is_instance_valid(g.btn_shop), "btn_shop exists in level select")
+	check(g.btn_shop != null and is_instance_valid(g.btn_shop) and g.btn_shop.visible, "btn_shop exists and is visible in level select even before 1-BOSS")
 	g.btn_shop.pressed.emit()
 	check(g.shop_box.visible and not g.select_box.visible, "clicking btn_shop opens shop dialog")
 	check(g.lbl_shop_points.text.contains("持有點數"), "shop displays player's current points")
+
+	# Fever Mode (+20% top speed at combo >= 10, resets when combo breaks)
+	g.hide_shop()
+	g.reset_run()
+	g.start_run()
+	check(not g.fever_active and is_equal_approx(g.ctrl.max_speed * 3.6, 60.0), "fever starts inactive with 60 km/h cap")
+	g._set_combo(10)
+	check(g.fever_active and is_equal_approx(g.ctrl.max_speed * 3.6, 72.0), "combo 10 activates Fever (+20% to 72 km/h)")
+	g._set_combo(0)
+	check(not g.fever_active and is_equal_approx(g.ctrl.max_speed * 3.6, 60.0), "combo break exits Fever and restores 60 km/h cap")
+	g.show_select()
+	g.btn_shop.pressed.emit()
 	g.btn_shop_back.pressed.emit()
 	check(g.select_box.visible and not g.shop_box.visible, "clicking btn_shop_back closes shop")
 
@@ -800,7 +828,7 @@ func level_tests(g) -> void:
 				or LevelDB.effective(cfg, lv, 20, d).target_correct != want[d][2]: cnt_ok = false
 	check(cnt_ok, "required correct per distance: normal 15/20/30, boss 25/35/50, ultimate 40/55/75")
 	var e := LevelDB.effective(cfg, lv, 0, "short")
-	check(e.time_limit_s == 48.0 and e.star2_s == 36.0 and e.star3_s == 28.0, "1-1 短程: T_dev 15x1.6=24 -> clear 48 / 2★ 36 / 3★ 28 (%s/%s/%s)" % [e.time_limit_s, e.star2_s, e.star3_s])
+	check(e.time_limit_s == 48.0 and e.star2_s == 36.0 and e.star3_s == 30.0, "1-1 short grants 2 s of first-stage 3-star leeway")
 	e = LevelDB.effective(cfg, lv, 3, "long")
 	check(e.time_limit_s == 180.0 and e.star2_s == 135.0 and e.star3_s == 104.0, "1-BOSS 長程: 50x1.8=90 -> 180 / 135 / 104 (%s/%s/%s)" % [e.time_limit_s, e.star2_s, e.star3_s])
 	e = LevelDB.effective(cfg, lv, 20, "mid")
@@ -1017,7 +1045,7 @@ func distance_tests(g) -> void:
 	g.start_run()
 	while g.correct < 20: _answer(g, "correct")
 	g._tick(0.0)
-	check(g.state == g.State.CLEARED and g.lbl_result.text.contains("中程") and g.lbl_result.text.contains("獲得點數"), "results show distance + 獲得點數")
+	check(g.state == g.State.CLEARED and g.res_chip_stage.text.contains("中程") and g.lbl_card_pts_val.text.begins_with("+"), "results show distance + 獲得點數")
 	var first_pts: int = g.last_points
 	check(first_pts == Rules.points_for(true, g.last_record.new_stars, 1.5, g.cfg.points) and g.save.points() == first_pts, "first clear points x1.5 saved as total (%d)" % first_pts)
 	check(g.save.get_record("1-1", "mid").cleared and not g.save.get_record("1-1", "short").cleared, "clear recorded under 中程 only")
@@ -1027,7 +1055,7 @@ func distance_tests(g) -> void:
 	g.penalty = 63.0   # slower than any star improvement, still inside the limit
 	g._tick(0.0)
 	check(g.state == g.State.CLEARED and g.last_points == 3 and g.save.points() == first_pts + 3, "repeat clear (no new star) = 2 x1.5 -> 3 points (%d)" % g.last_points)
-	check(g.lbl_result.text.contains("總點數 %d" % g.save.points()), "results show total points")
+	check(g.lbl_card_pts_sub.text.contains(str(g.save.points())), "results show total points")
 	var g2 = load("res://scenes/main.tscn").instantiate()
 	g2.save_path = g.save.path; g2.skip_select = true
 	root.add_child(g2)
@@ -1051,7 +1079,7 @@ func results_tests(g) -> void:
 		_answer(g, "correct")
 	g._tick(0.0)
 	check(g.state == g.State.CLEARED and g.results_box.visible, "results panel shown on clear")
-	check(g.lbl_result.text.contains("小知識") and g.lbl_result.text.contains("獲得點數 +"), "results show knowledge + points")
+	check(g.res_knowledge_box.visible and g.lbl_res_knowledge.text.contains("小知識") and g.lbl_card_pts_val.text.begins_with("+"), "results show knowledge + points")
 	check(g.btn_next.visible and not g.btn_next.disabled and g.btn_select.visible, "「下一關」enabled after clearing level 1")
 	check(g.save.get_record("1-1", g.distance).cleared, "clear saved")
 	g.btn_next.pressed.emit()
@@ -1091,7 +1119,7 @@ func _review_tests(g) -> void:
 	var chosen_kana: String = row.kana[(row.target + 1) % 3]
 	g.hp = 1
 	_answer(g, "wrong")
-	check(g.state == g.State.FAILED and g.btn_review.visible and g.lbl_result.text.contains(missed_kana),
+	check(g.state == g.State.FAILED and g.btn_review.visible and g.res_weak_box.visible and g.review_items.has(missed_kana),
 		"failed run lists kana to practice and includes the final mistake")
 	check(g.review_items[missed_kana].missed == 1 and g.review_items[wrong_kana].wrong == 1
 		and g.review_items[wrong_kana].confused_with == chosen_kana,
@@ -1428,6 +1456,10 @@ func layout_check(g, sz: Vector2i) -> void:
 			g.btn_mode_race, g.btn_mode_step, g.btn_settings_back]:
 		menu_touch_sized = menu_touch_sized and button.size.y * float(sz.y) / vr.size.y >= 44.0
 	check(menu_touch_sized, "%s: pause and settings controls have at least 44 screen pixels of touch height" % tag)
+	check(g.btn_retry.custom_minimum_size.y * float(sz.y) / vr.size.y >= 44.0,
+		"%s: results actions have at least 44 screen pixels of touch height" % tag)
+	check(g.level_buttons[0].custom_minimum_size.y * float(sz.y) / vr.size.y >= 44.0,
+		"%s: stage rows have at least 44 screen pixels of touch height" % tag)
 	var horizon: Vector2 = g.cam.unproject_position(g.cam.position + Vector3(0.0, 0.0, -120.0))
 	var road := Rect2(cx - mn * 0.17, horizon.y, mn * 0.34, vr.size.y - horizon.y - mn * 0.24)
 	var road_clear := true
@@ -1755,6 +1787,19 @@ func title_and_transition_tests(g) -> void:
 	g._set_input_device("keyboard")
 	check(g.lbl_title_press.text.find("[A]") == -1, "title CTA prompt reflects keyboard Space")
 
+	# Touch prompt + tap-to-start on the title background
+	g._set_input_device("touch")
+	check(g.lbl_title_press.text.find("[A]") == -1 and g.lbl_title_press.text.find("空白") == -1, "title CTA prompt reflects touch")
+	g._set_input_device("keyboard")
+	var tap_bg := InputEventScreenTouch.new(); tap_bg.index = 0; tap_bg.position = Vector2(-1000, -1000); tap_bg.pressed = true
+	g._input(tap_bg)
+	check(g.state == g.State.SELECT, "tapping the title background starts the game")
+	g.show_title()
+	if g.btn_title_start != null and g.btn_title_start.get_global_rect().size.x > 0.0:
+		var tap_btn := InputEventScreenTouch.new(); tap_btn.index = 0; tap_btn.position = g.btn_title_start.get_global_rect().get_center(); tap_btn.pressed = true
+		g._input(tap_btn)
+		check(g.state == g.State.TITLE, "tapping a title button does not start the game")
+
 	# Transition behavior
 	var instant_done := [false]
 	g.instant_transitions = true
@@ -2034,11 +2079,203 @@ func retention_system_tests(g) -> void:
 	g.reset_run()
 	g.instant_transitions = prev_instant
 
+func audit_fix_tests(g) -> void:
+	print("audit fixes & balance regression")
+	var prev_instant: bool = g.instant_transitions
+	g.instant_transitions = true
+	g.save.clear_all()
+
+	# 1. Realistic travel-time reaction classifies normal speed play as mastered
+	g.save.record_kana_stat("き", "correct", 1.45)
+	g.save.record_kana_stat("き", "correct", 1.50)
+	check(g.save.get_kana_tier("き") == "mastered", "mastery threshold accepts normal running speed (~1.45s) as mastered")
+
+	# 2. Kata lookalikes includes ラ and step_wrong_halves_target is false
+	check(g.cfg.kata_lookalikes.has("ラ") and g.cfg.kata_lookalikes["ラ"].has("フ"), "kata_lookalikes defines traps for ラ")
+	check(not bool(g.cfg.speed.step_wrong_halves_target), "step mode preserves target speed on wrong hit")
+
+	# 3. speed_demon unlocks when clearing at >= 45 km/h
+	g.set_level(0); g.reset_run(); g.start_run()
+	g.ctrl.speed = 50.0 / 3.6
+	g.correct = int(g.lvl.target_correct)
+	g._finish(true)
+	check(g.save.is_achievement_unlocked("speed_demon"), "speed_demon unlocks using pre-reset clearing speed")
+
+	# 4. boss_breaker requires breaking all shields
+	g.save.clear_all()
+	g.set_level(3); g.reset_run(); g.start_run()
+	g.shields_broken = 1
+	g._finish(true)
+	check(not g.save.is_achievement_unlocked("boss_breaker"), "boss_breaker does not unlock when shields remain unbroken")
+	g.reset_run(); g.start_run()
+	g.shields_broken = g.shield_thresholds.size()
+	g._finish(true)
+	check(g.save.is_achievement_unlocked("boss_breaker"), "boss_breaker unlocks after breaking all boss shields")
+
+	# 5. Ultimate shield break awards 4.5s time bonus
+	g.set_level(20); g.reset_run(); g.start_run()
+	g.elapsed = 10.0; g.break_chain = 1; g.boss_shield_up = true
+	var ult_row = g.active_row()
+	g.player_dist = ult_row.dist
+	g.player_x = g.lane_x(ult_row.target)
+	g._resolve(ult_row)
+	check(is_equal_approx(g.shield_bonus, 4.5), "ultimate shield break awards +4.5s time bonus")
+
+	# 6. Endless mode parameters do not leak into normal stages
+	g.start_endless(); g.start_run()
+	g.correct = 20
+	g._tick(0.016)
+	check(g.ctrl.max_speed != 60.0 / 3.6 and g.miss_damage == 15, "endless mutates max speed and miss damage")
+	g.choose_level(0)
+	check(is_equal_approx(g.ctrl.max_speed, 60.0 / 3.6) and is_equal_approx(g.row_spacing, 24.0) and g.miss_damage == 0,
+		"returning to normal stage restores speed, row_spacing, and miss_damage")
+
+	# 7. Custom drill endless keeps selected pool and does not pollute endless leaderboard
+	g.save.clear_all()
+	g.show_chart("drill")
+	g._quick_select_drill("clear")
+	g.drill_selected_rows["あ行"] = true
+	g.drill_count_mode = "endless"
+	g.start_custom_drill()
+	var drill_pool: Array = g.lvl.kana.duplicate()
+	g.start_run()
+	g.correct = 10
+	g._tick(0.016)
+	check(g.is_drill and g.is_endless and g.endless_tier == 1 and g.lvl.kana == drill_pool,
+		"endless custom drill keeps user kana pool across waves")
+	g.take_damage(200)
+	check(g.save.get_endless_best_score() == 0 and not g.save.is_achievement_unlocked("endless_runner"),
+		"endless custom drill does not pollute endless leaderboard or achievements")
+	check(not g.btn_next.visible, "custom drill results hide next-stage button")
+	g.drill_count_mode = "short"
+
+	# 8. Daily challenge pool minimum, fair star thresholds, and no next-stage skip
+	g.save.clear_all()
+	g.save.record("1-1", g.distance, 3, 25.0)
+	g.start_daily_run()
+	check(g.lvl.kana.size() >= 8 and g.lvl.time_limit_s == 64.0 and g.lvl.star3_s == 37.0 and g.lvl.star2_s == 48.0,
+		"daily challenge guarantees >=8 kana and uses 20-question star thresholds")
+	g.start_run()
+	g._finish(true)
+	check(not g.btn_next.visible and not g.can_go_next(), "daily results hide and disable next-stage button")
+	_key(g, KEY_N, true)
+	check(g.is_daily and g.results_box.visible, "KEY_N cannot skip to next campaign stage from daily results")
+
+	# 9. Settings mode labels stay localized
+	g.set_language("en", false)
+	g.show_settings()
+	check(g.lbl_settings_mode.text.begins_with("Settings") and g.btn_mode_race.text.begins_with("Race"),
+		"settings mode labels stay localized after _refresh_mode_buttons")
+	g.set_language("zh_TW", false)
+	g.hide_settings()
+
+	# 10. Fever + Cruise Lock combo break clamps lock_speed safely
+	g.set_level(0); g.reset_run(); g.start_run()
+	g._set_combo(10)
+	g.ctrl.speed = 68.0 / 3.6
+	g.ctrl.toggle_lock()
+	g._set_combo(0)
+	check(not g.fever_active and g.ctrl.lock_speed <= g.ctrl.max_speed + 0.001,
+		"losing Fever clamps cruise lock speed safely without crashing")
+
+	# 11. Sonic Dash triggers boost and awards time bonus on smash
+	g.reset_run(); g.start_run()
+	g.ctrl.speed = 30.0 / 3.6
+	_key(g, KEY_SHIFT, true)
+	var dash_active_before: bool = g.dash_timer > 0.0
+	var dist0: float = g.player_dist
+	g._tick(0.05)
+	var dist_delta: float = g.player_dist - dist0
+	var dash_row = g.active_row()
+	g.player_dist = dash_row.dist
+	g.player_x = g.lane_x(dash_row.target)
+	g._resolve(dash_row)
+	check(dash_active_before and dist_delta > g.ctrl.max_speed * 0.05 + 0.01 and g.dash_hits == 1 and g.shield_bonus >= 0.35 and is_equal_approx(g.dash_timer, 0.0),
+		"Sonic Dash boosts forward speed and rewards +0.35s smash bonus")
+
+	# 12. Normal stage 10-combo comeback heal
+	g.reset_run(); g.start_run()
+	g.hp = 65
+	g._set_combo(9)
+	var heal_row = g.active_row()
+	g.player_dist = heal_row.dist
+	g.player_x = g.lane_x(heal_row.target)
+	g._resolve(heal_row)
+	check(g.combo == 10 and g.hp == 75, "10-combo comeback heals +10 HP in normal stages")
+
+	# 13. Weak kana tiles on results screen are clickable voice buttons
+	g.reset_run(); g.start_run()
+	var miss_row = g.active_row()
+	g.player_dist = miss_row.dist
+	g.player_x = g.lane_x((miss_row.target + 1) % 3)
+	g._resolve(miss_row)
+	g._finish(false, "time_up")
+	var weak_children: Array = g.res_weak_tiles.get_children()
+	var weak_btn_ok: bool = not weak_children.is_empty() and weak_children[0] is Button
+	if weak_btn_ok:
+		(weak_children[0] as Button).pressed.emit()
+	check(weak_btn_ok and g.voice.playing, "weak kana result tiles are clickable audio buttons")
+
+	# 14. Dynamic results reveal starts staggered and skip_reveal completes immediately
+	g.save.clear_all()
+	g.set_level(0); g.reset_run(); g.start_run()
+	g.correct = int(g.lvl.target_correct)
+	g.elapsed = 20.0
+	g.instant_transitions = false
+	var prev_auto: bool = g.autopilot
+	g.autopilot = false
+	g._finish(true)
+	var started_revealing: bool = g.results.is_revealing()
+	var zeroed_pts: bool = g.lbl_card_pts_val.text == I18n.t("RESULT_POINTS", "+%d 點") % 0
+	var hidden_actions: bool = is_equal_approx(g.result_actions.modulate.a, 0.0)
+	g.results.skip_reveal()
+	var expected_pts: String = I18n.t("RESULT_POINTS", "+%d 點") % g.last_points
+	check(started_revealing and zeroed_pts and hidden_actions and not g.results.is_revealing()
+		and is_equal_approx(g.result_actions.modulate.a, 1.0) and g.lbl_card_pts_val.text == expected_pts,
+		"results reveal animates sequentially from zero and skip_reveal snaps to final values")
+	var res_btn_font: int = g.btn_retry.get_theme_font_size("font_size")
+	var res_sub_font: int = g.lbl_card_time_sub.get_theme_font_size("font_size")
+	check(res_btn_font >= 28 and res_sub_font >= 22,
+		"results action buttons and stat subtitles keep readable typography")
+	g.autopilot = prev_auto
+	g.instant_transitions = true
+
+	# 15. Natural HP regeneration on correct hits (survive non-consecutive errors)
+	g.set_level(0); g.reset_run(); g.start_run()
+	check(g.correct_heal == 5 and g.hp == 100, "normal stage starts with correct_heal=5 and full HP")
+	_answer(g, "correct")
+	check(g.hp == 100, "correct hit at max_hp stays capped at 100")
+	_answer(g, "wrong")
+	_answer(g, "wrong")
+	check(g.hp == 30 and g.state == g.State.RUNNING, "two wrongs drop HP to 30 and stay RUNNING")
+	_answer(g, "correct")
+	var hp_after_1: int = g.hp
+	_answer(g, "correct")
+	var hp_after_2: int = g.hp
+	check(hp_after_1 == 35 and hp_after_2 == 40, "each correct hit heals +5 HP when below max_hp")
+	_answer(g, "wrong")
+	check(g.hp == 5 and g.state == g.State.RUNNING, "regen lets player survive a third non-consecutive wrong hit")
+	_answer(g, "wrong")
+	check(g.hp == 0 and g.state == g.State.FAILED and g.fail_reason == "hp_out", "subsequent wrong hit with insufficient regen still fails cleanly")
+	g.start_endless(); g.start_run()
+	_answer(g, "wrong")
+	_answer(g, "correct")
+	check(g.hp == 79, "endless recovery restores 6 HP on top of the normal 3 HP")
+	_answer(g, "correct")
+	check(g.hp == 82, "ordinary endless hit restores 3 HP")
+	g.show_select()
+	check(g.correct_heal == 5, "show_select restores campaign correct_heal=5")
+
+	g.save.clear_all()
+	g.show_select()
+	g.set_level(0)
+	g.reset_run()
+	g.instant_transitions = prev_instant
+
 
 func _layout_prepare(g) -> void:
 	g.set_level(0); g.reset_run()
 	g.lbl_hint.text = "ka"; g._notice("聽音模式"); g.lbl_float.text = "○"; g.lbl_combo.text = "20 連擊"
-	g.lbl_result.text = "CLEAR!  ★★★\n1-BOSS あ・か・さ行綜合  長程\n小知識：%s\n" % g.levels[3].knowledge + "CLEAR!\n★★★\n\nTime 31.30 s\n(run 31.30 + penalty 0.0)\nwrong 0   miss 0\nbest combo 20\n新紀錄！"
 	g.results_box.visible = true
 	g.show_select()
 	g.lbl_boss.text = "護盾 連續答對 1 / 2"; g.lbl_boss.visible = true
@@ -2080,6 +2317,7 @@ func _process(_delta: float) -> bool:
 		kana_chart_and_drill_tests(reg_game)
 		cyber_polish_tests(reg_game)
 		retention_system_tests(reg_game)
+		audit_fix_tests(reg_game)
 		print("layout")
 		_layout_prepare(reg_game)
 		phase = "layout"

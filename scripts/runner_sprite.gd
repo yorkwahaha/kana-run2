@@ -4,7 +4,7 @@ const Art = preload("res://scripts/art_manifest.gd")
 const SHADER = preload("res://shaders/runner.gdshader")
 
 ## metres per (scaled) sheet pixel
-var px := 0.00545
+var px := 0.0066
 var anim := "idle"
 var frame := 0
 var _t := 0.0
@@ -36,10 +36,6 @@ func set_aura(col: Color, strength: float, rim_col := Color.WHITE, rim_str := 0.
 		_mat.set_shader_parameter("aura_strength", strength)
 		_mat.set_shader_parameter("rim_color", rim_col)
 		_mat.set_shader_parameter("rim_strength", rim_str)
-
-func set_opacity(op: float) -> void:
-	if _mat != null:
-		_mat.set_shader_parameter("opacity", op)
 
 func _apply(n: String, f: int) -> void:
 	var d: Dictionary = Art.RUNNER[n]
@@ -97,7 +93,11 @@ func _finish_once(next_anim := "run") -> void:
 	_once = false
 	_hold_last = false
 	_t = 0.0
-	_apply(next_anim, posmod(_return_frame, int(Art.RUNNER.run.frames)) if next_anim == "run" else 0)
+	if next_anim in Art.RUNNER:
+		var frames = int(Art.RUNNER[next_anim].frames)
+		_apply(next_anim, _return_frame % frames)
+	else:
+		_apply(next_anim, 0)
 
 func tick(dt: float, speed_kmh := -1.0) -> void:
 	var d: Dictionary = Art.RUNNER[anim]

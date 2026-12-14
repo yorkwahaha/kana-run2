@@ -25,7 +25,7 @@ func load_file() -> void:
 			return
 		if FileAccess.file_exists(path):
 			push_warning("Unreadable save at %s; recovered progress from %s." % [path, backup])
-	if _number(parsed.get("version", 1), VERSION) < VERSION:
+	if _number(parsed.get("version"), 1) < VERSION:
 		data = migrate_v1(parsed)
 		return
 	data = parsed
@@ -57,7 +57,15 @@ static func _read_save(source: String) -> Variant:
 	if file == null:
 		return null
 	var json := JSON.new()
-	return json.data if json.parse(file.get_as_text()) == OK else null
+	if json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
+		return null
+	var value: Dictionary = json.data
+	if not value.get("levels") is Dictionary:
+		return null
+	var version := _number(value.get("version"), -1)
+	if version >= 1 or (not value.has("version") and (value.levels.has("level_01") or value.levels.has("level_02"))):
+		return value
+	return null
 
 static func _as_dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
@@ -119,18 +127,19 @@ func cleared_any(id: String) -> bool:
 	return false
 
 ## Records a clear at a distance. Returns {better, first_clear, new_stars}.
-func record(id: String, dist: String, stars: int, time_s: float) -> Dictionary:
+func record(id: String, dist: String, stars: int, time_s: float, ranked := true) -> Dictionary:
 	var r: Dictionary = get_record(id, dist).duplicate()
 	var first := not bool(r.get("cleared", false))
-	var new_stars := maxi(0, stars - int(r.get("best_stars", 0)))
-	var better := first or new_stars > 0
+	var new_stars := maxi(0, stars - int(r.get("best_stars", 0))) if ranked else 0
+	var better := new_stars > 0
 	r["cleared"] = true
-	r["best_stars"] = maxi(stars, int(r.get("best_stars", 0)))
-	var bt := float(r.get("best_time", -1.0))
-	var rounded_time := snappedf(time_s, 0.01)
-	if bt < 0.0 or rounded_time < snappedf(bt, 0.01):
-		r["best_time"] = rounded_time
-		better = true
+	if ranked:
+		r["best_stars"] = maxi(stars, int(r.get("best_stars", 0)))
+		var bt := float(r.get("best_time", -1.0))
+		var rounded_time := snappedf(time_s, 0.01)
+		if bt < 0.0 or rounded_time < snappedf(bt, 0.01):
+			r["best_time"] = rounded_time
+			better = true
 	if not data.levels.has(id):
 		data.levels[id] = {}
 	data.levels[id][dist] = r
@@ -148,37 +157,72 @@ func get_shop() -> Dictionary:
 	var sh: Dictionary = data["shop"]
 	if not sh.has("aura"): sh["aura"] = "default"
 	if not sh.has("unlocked_auras") or not (sh["unlocked_auras"] is Array): sh["unlocked_auras"] = ["default"]
+	if not sh.has("stone"): sh["stone"] = "slate"
+	if not sh.has("unlocked_stones") or not (sh["unlocked_stones"] is Array): sh["unlocked_stones"] = ["slate"]
+	if not sh.has("stage"): sh["stage"] = "cyber_tokyo"
+	if not sh.has("unlocked_stages") or not (sh["unlocked_stages"] is Array): sh["unlocked_stages"] = ["cyber_tokyo"]
 	if not sh.has("hp_level"): sh["hp_level"] = 0
 	if not sh.has("shield_level"): sh["shield_level"] = 0
 	if not sh.has("armor_level"): sh["armor_level"] = 0
 	return sh
 
-func is_aura_unlocked(aura_id: String) -> bool:
-	if aura_id == "default":
+func _is_cosmetic_unlocked(list_key: String, default_id: String, item_id: String) -> bool:
+	if item_id == default_id:
 		return true
 	var sh := get_shop()
-	return (sh.get("unlocked_auras", []) as Array).has(aura_id)
+	return (sh.get(list_key, []) as Array).has(item_id)
 
-func unlock_aura(aura_id: String, cost: int) -> bool:
-	if is_aura_unlocked(aura_id):
+func _unlock_cosmetic(list_key: String, default_id: String, item_id: String, cost: int) -> bool:
+	if _is_cosmetic_unlocked(list_key, default_id, item_id):
 		return true
 	if points() < cost:
 		return false
 	add_points(-cost)
 	var sh := get_shop()
-	var arr: Array = sh.get("unlocked_auras", [])
-	if not arr.has(aura_id):
-		arr.append(aura_id)
-	sh["unlocked_auras"] = arr
+	var arr: Array = sh.get(list_key, [default_id])
+	if not arr.has(item_id):
+		arr.append(item_id)
+	sh[list_key] = arr
 	return true
+
+func is_aura_unlocked(aura_id: String) -> bool:
+	return _is_cosmetic_unlocked("unlocked_auras", "default", aura_id)
+
+func unlock_aura(aura_id: String, cost: int) -> bool:
+	return _unlock_cosmetic("unlocked_auras", "default", aura_id, cost)
 
 func equip_aura(aura_id: String) -> void:
 	if is_aura_unlocked(aura_id):
-		var sh := get_shop()
-		sh["aura"] = aura_id
+		get_shop()["aura"] = aura_id
 
 func get_equipped_aura() -> String:
 	return str(get_shop().get("aura", "default"))
+
+func is_stone_unlocked(stone_id: String) -> bool:
+	return _is_cosmetic_unlocked("unlocked_stones", "slate", stone_id)
+
+func unlock_stone(stone_id: String, cost: int) -> bool:
+	return _unlock_cosmetic("unlocked_stones", "slate", stone_id, cost)
+
+func equip_stone(stone_id: String) -> void:
+	if is_stone_unlocked(stone_id):
+		get_shop()["stone"] = stone_id
+
+func get_equipped_stone() -> String:
+	return str(get_shop().get("stone", "slate"))
+
+func is_stage_unlocked(stage_id: String) -> bool:
+	return _is_cosmetic_unlocked("unlocked_stages", "cyber_tokyo", stage_id)
+
+func unlock_stage(stage_id: String, cost: int) -> bool:
+	return _unlock_cosmetic("unlocked_stages", "cyber_tokyo", stage_id, cost)
+
+func equip_stage(stage_id: String) -> void:
+	if is_stage_unlocked(stage_id):
+		get_shop()["stage"] = stage_id
+
+func get_equipped_stage() -> String:
+	return str(get_shop().get("stage", "cyber_tokyo"))
 
 func get_upgrade_level(upgrade_id: String) -> int:
 	var sh := get_shop()
@@ -321,33 +365,26 @@ func get_daily() -> Dictionary:
 	if not d.has("today_score"): d["today_score"] = 0
 	return d
 
-func check_daily_status() -> Dictionary:
+func check_daily_status(today := Time.get_date_string_from_system()) -> Dictionary:
 	var d := get_daily()
-	var today := Time.get_date_string_from_system()
-	if str(d.get("last_date", "")) != today:
-		d["today_completed"] = false
-		d["today_score"] = 0
+	var last := str(d.last_date)
+	var current := last == today or last == _get_yesterday_string(today)
 	return {
 		"today": today,
-		"streak": int(d.get("streak", 0)),
+		"streak": int(d.get("streak", 0)) if current else 0,
 		"best_streak": int(d.get("best_streak", 0)),
-		"completed": bool(d.get("today_completed", false))
+		"completed": last == today and bool(d.get("today_completed", false))
 	}
 
-func record_daily_clear(score := 100) -> Dictionary:
+func record_daily_clear(score := 100, today := Time.get_date_string_from_system()) -> Dictionary:
 	var d := get_daily()
-	var today := Time.get_date_string_from_system()
-	var was_completed: bool = (str(d.get("last_date", "")) == today and bool(d.get("today_completed", false)))
-	var is_first_today: bool = not was_completed
+	var last := str(d.last_date)
+	var is_first_today := last < today or (last == today and not bool(d.today_completed))
 
 	if is_first_today:
-		var yesterday := _get_yesterday_string()
-		var last_d: String = str(d.get("last_date", ""))
-		if last_d == yesterday:
+		if last == _get_yesterday_string(today):
 			d["streak"] = int(d.get("streak", 0)) + 1
-		elif last_d == today:
-			pass
-		else:
+		elif last != today:
 			d["streak"] = 1
 
 		d["best_streak"] = maxi(int(d.get("best_streak", 0)), int(d["streak"]))
@@ -357,13 +394,13 @@ func record_daily_clear(score := 100) -> Dictionary:
 		add_points(100)
 	return {
 		"first_today": is_first_today,
-		"streak": int(d.get("streak", 1)),
+		"streak": int(check_daily_status(today).streak),
 		"points_awarded": 100 if is_first_today else 0
 	}
 
-func _get_yesterday_string() -> String:
-	var unix := Time.get_unix_time_from_system() - 86400
-	var dt := Time.get_date_dict_from_unix_time(int(unix))
+func _get_yesterday_string(today := Time.get_date_string_from_system()) -> String:
+	var local_midnight := Time.get_unix_time_from_datetime_string(today + "T00:00:00")
+	var dt := Time.get_date_dict_from_unix_time(local_midnight - 86400)
 	return "%04d-%02d-%02d" % [int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1))]
 
 # ---------------------------------------------------------------- kana mastery tracking
@@ -396,11 +433,10 @@ func get_kana_tier(kana: String) -> String:
 		return "untested"
 	var cor := int(s.get("correct", 0))
 	var acc := float(cor) / float(att)
-	var avg_r := float(s.get("total_reaction", 0.0)) / maxf(1.0, float(cor))
-	if acc >= 0.85 and avg_r < 0.95:
-		return "mastered"
-	elif acc < 0.65 or avg_r > 1.30:
+	if acc < 0.65:
 		return "weak"
+	if acc >= 0.85:
+		return "mastered"
 	return "learning"
 
 func get_weakest_kana(limit := 5) -> Array:
@@ -409,15 +445,14 @@ func get_weakest_kana(limit := 5) -> Array:
 	var m: Dictionary = data["mastery"]
 	var candidates: Array = []
 	for k in m.keys():
-		var s: Dictionary = m[k]
+		var s := _as_dict(m[k])
 		var att := int(s.get("attempts", 0))
 		if att >= 1:
 			var cor := int(s.get("correct", 0))
 			var acc := float(cor) / float(att)
-			var avg_r := float(s.get("total_reaction", 0.0)) / maxf(1.0, float(cor))
-			var weakness_score := (1.0 - acc) * 2.5 + avg_r
-			candidates.append({"kana": k, "score": weakness_score})
-	candidates.sort_custom(func(a, b): return float(a.score) > float(b.score))
+			if acc < 0.85:
+				candidates.append({"kana": k, "accuracy": acc, "attempts": att})
+	candidates.sort_custom(func(a, b): return a.attempts > b.attempts if a.accuracy == b.accuracy else a.accuracy < b.accuracy)
 	var result: Array = []
 	for i in mini(limit, candidates.size()):
 		result.append(str(candidates[i].kana))
@@ -437,15 +472,15 @@ func get_total_stars() -> int:
 func get_player_rank() -> Dictionary:
 	var stars := get_total_stars()
 	var endless_pts := get_endless_best_score()
-	var streak := int(get_daily().get("streak", 0))
+	var streak := int(check_daily_status().streak)
 
 	if stars >= 80 or (stars >= 50 and endless_pts >= 4000) or streak >= 30:
-		return {"tier": 5, "title": "賽博假名武神", "badge": "★ 武神", "color": Color(1.0, 0.85, 0.2), "desc": "達到全五十音神速反射境界"}
+		return {"tier": 5, "title_key": "RANK_5_TITLE", "badge_key": "RANK_5_BADGE", "title": "賽博假名武神", "badge": "武神", "color": Color(1.0, 0.85, 0.2), "desc": "達到全五十音神速反射境界"}
 	elif stars >= 55 or endless_pts >= 2200 or streak >= 14:
-		return {"tier": 4, "title": "音速破碑者", "badge": "◆ 音速", "color": Color(0.35, 0.95, 1.0), "desc": "超越音障，石碑應聲粉碎"}
+		return {"tier": 4, "title_key": "RANK_4_TITLE", "badge_key": "RANK_4_BADGE", "title": "音速破碑者", "badge": "音速", "color": Color(0.35, 0.95, 1.0), "desc": "超越音障，石碑應聲粉碎"}
 	elif stars >= 30 or endless_pts >= 1000 or streak >= 7:
-		return {"tier": 3, "title": "澀谷極速客", "badge": "▲ 極速", "color": Color(0.9, 0.4, 1.0), "desc": "縱橫澀谷夜城的疾走高手"}
+		return {"tier": 3, "title_key": "RANK_3_TITLE", "badge_key": "RANK_3_BADGE", "title": "澀谷極速客", "badge": "極速", "color": Color(0.9, 0.4, 1.0), "desc": "縱橫澀谷夜城的疾走高手"}
 	elif stars >= 12 or endless_pts >= 400 or streak >= 3:
-		return {"tier": 2, "title": "霓虹巡航者", "badge": "● 巡航", "color": Color(0.3, 0.85, 0.6), "desc": "熟練駕馭假名賽道的街頭新星"}
+		return {"tier": 2, "title_key": "RANK_2_TITLE", "badge_key": "RANK_2_BADGE", "title": "霓虹巡航者", "badge": "巡航", "color": Color(0.3, 0.85, 0.6), "desc": "熟練駕馭假名賽道的街頭新星"}
 	else:
-		return {"tier": 1, "title": "街頭新手", "badge": "■ 新手", "color": Color(0.7, 0.75, 0.85), "desc": "初入澀谷賽博賽道的挑戰者"}
+		return {"tier": 1, "title_key": "RANK_1_TITLE", "badge_key": "RANK_1_BADGE", "title": "街頭新手", "badge": "新手", "color": Color(0.7, 0.75, 0.85), "desc": "初入澀谷賽博賽道的挑戰者"}

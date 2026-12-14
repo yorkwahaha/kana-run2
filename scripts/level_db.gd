@@ -17,6 +17,30 @@ static func romaji_map(cfg: Dictionary) -> Dictionary:
 static func has_voice(romaji: String) -> bool:
 	return Assets.VOICE.has(romaji) and Assets.VOICE[romaji] != null
 
+## Spoken options share a group across both writing systems and configured aliases.
+static func sound_groups(romaji: Dictionary, aliases: Array) -> Array:
+	var ids := {}
+	for id in romaji.values():
+		ids[id] = id
+	for group in aliases:
+		if group.is_empty() or not romaji.has(group[0]):
+			continue
+		var canonical: String = ids[romaji[group[0]]]
+		var joined := []
+		for kana in group:
+			if romaji.has(kana):
+				joined.append(ids[romaji[kana]])
+		for id in ids:
+			if joined.has(ids[id]):
+				ids[id] = canonical
+	var groups := {}
+	for kana in romaji:
+		var id: String = ids[romaji[kana]]
+		if not groups.has(id):
+			groups[id] = []
+		groups[id].append(kana)
+	return groups.values().filter(func(group): return group.size() > 1)
+
 ## Kana of the given rows that have a voice clip (others can't be asked by ear).
 static func pool_for_rows(cfg: Dictionary, rows: Array) -> Array:
 	var out: Array = []
@@ -50,8 +74,10 @@ static func limits_for(cfg: Dictionary, lvl: Dictionary, count: int) -> Dictiona
 	var F: Dictionary = cfg.get("limit_formula", {})
 	var spq := float(F.get("sec_per_q", {}).get(str(lvl.get("type", "normal")), 1.6))
 	var t := count * spq
+	var star2 := ceilf(t * float(F.get("star2", 1.5)) - 0.0001)
+	var star3 := ceilf(t * float(F.get("star3", 1.15)) - 0.0001) + float(lvl.get("star3_bonus_s", 0))
 	return {"t_dev": t, "time_limit_s": ceilf(t * float(F.get("clear", 2.0)) - 0.0001),
-		"star2_s": ceilf(t * float(F.get("star2", 1.5)) - 0.0001), "star3_s": ceilf(t * float(F.get("star3", 1.15)) - 0.0001)}
+		"star2_s": star2, "star3_s": minf(star2, star3)}
 
 ## Rows learned in earlier stages of the same script (mirrors getLearnedPoolRows, excluding own rows).
 static func learned_rows(levels: Array, index: int) -> Array:
@@ -67,9 +93,9 @@ static func learned_rows(levels: Array, index: int) -> Array:
 	return out
 
 ## Effective level dict used by the game (adds kana pool, counts, limits ...).
-static func effective(cfg: Dictionary, levels: Array, index: int, dist: String) -> Dictionary:
+static func effective(cfg: Dictionary, levels: Array, index: int, dist: String, romaji := {}) -> Dictionary:
 	var L: Dictionary = levels[index].duplicate(true)
-	var rm := romaji_map(cfg)
+	var rm := romaji if not romaji.is_empty() else romaji_map(cfg)
 	L["kana"] = pool_for_rows(cfg, L.get("rows", []))
 	L["romaji"] = L.kana.map(func(k): return rm.get(k, ""))
 	L["review_kana"] = pool_for_rows(cfg, learned_rows(levels, index)).filter(func(k): return not L.kana.has(k))

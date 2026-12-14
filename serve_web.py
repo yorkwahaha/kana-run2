@@ -25,20 +25,38 @@
 
 import functools
 import http.server
+import re
 import socket
 import socketserver
 import ssl
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 DEFAULT_PORT = 8443
 ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "build" / "web"
 CERT_DIR = ROOT / "build" / "certs"
+EXPORT_FILES = {
+    "index.html", "index.png", "index.icon.png", "index.apple-touch-icon.png",
+    "licenses/OFL-NotoSansTC.txt", "licenses/OFL-ZenMaruGothic.txt",
+    "licenses/Godot-LICENSE.txt", "licenses/Godot-COPYRIGHT.txt",
+}
+ENGINE_FILE = re.compile(r"(?:index|kr2_[0-9]+)\.(?:js|wasm|pck|audio\.(?:position\.)?worklet\.js)")
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     """補上跨來源隔離標頭，並在非 localhost 時提示憑證問題。"""
+
+    def send_head(self):
+        path = unquote(self.path.partition("?")[0])
+        name = "index.html" if path == "/" else path.removeprefix("/")
+        if name in EXPORT_FILES or ENGINE_FILE.fullmatch(name):
+            entry = Path(self.directory).resolve() / name
+            if entry.resolve() == entry and entry.is_file():
+                return super().send_head()
+        self.send_error(404, "File not found")
+        return None
 
     def end_headers(self):
         # 現在有 https 了，這兩個標頭會真正生效。
