@@ -258,7 +258,7 @@ func check_quick_journey() -> void:
 		"settings cycle the BGM track override")
 	for _i in game.BGM_NAMES.size():
 		game._cycle_bgm()
-	check(game.bgm_override == -1 and game.bgm_button.text.contains("AUTO"),
+	check(game.bgm_override == -1 and (game.bgm_button.text.contains("AUTO") or game.bgm_button.text.contains("自動")),
 		"BGM cycle wraps back to the automatic station track")
 	await process_frame
 	await process_frame
