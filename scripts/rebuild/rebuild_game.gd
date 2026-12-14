@@ -136,22 +136,23 @@ const AURAS := [
 	{"name": "紫電", "color": Color("c9a7ff"), "cost": 900},
 ]
 const ACHIEVEMENTS := [
-	{"id": "first_clear", "name": "初次抵達"},
-	{"id": "s_rank", "name": "完美全勤"},
-	{"id": "perfect_50", "name": "反射五十"},
-	{"id": "kata_unlock", "name": "片假名入門"},
-	{"id": "yoon_unlock", "name": "拗音解鎖"},
-	{"id": "stations_20", "name": "二十站征服"},
-	{"id": "fever_once", "name": "FEVER 點火"},
-	{"id": "streak_3", "name": "三日連續挑戰"},
+	{"id": "first_clear", "name": "FIRST CLEAR"},
+	{"id": "s_rank", "name": "S RANK"},
+	{"id": "perfect_50", "name": "PERFECT 50"},
+	{"id": "kata_unlock", "name": "KATAKANA"},
+	{"id": "yoon_unlock", "name": "YOON"},
+	{"id": "stations_20", "name": "STATION 20"},
+	{"id": "fever_once", "name": "FEVER"},
+	{"id": "streak_3", "name": "STREAK 3"},
 ]
 const MISSION_POOL := [
-	{"id": "perfect10", "text": "完美切換 10 次", "key": "perfects", "target": 10, "reward": 80},
-	{"id": "rush1", "text": "超速命中 1 次", "key": "rush_hits", "target": 1, "reward": 60},
-	{"id": "shield1", "text": "護盾擋下 1 次", "key": "shield_saves", "target": 1, "reward": 60},
-	{"id": "srank1", "text": "獲得 S 階級 1 次", "key": "s_ranks", "target": 1, "reward": 100},
-	{"id": "runs3", "text": "完成 3 局快線", "key": "runs", "target": 3, "reward": 50},
+	{"id": "perfect10", "text": "PERFECT x10", "key": "perfects", "target": 10, "reward": 80},
+	{"id": "rush1", "text": "RUSH x1", "key": "rush_hits", "target": 1, "reward": 60},
+	{"id": "shield1", "text": "SHIELD x1", "key": "shield_saves", "target": 1, "reward": 60},
+	{"id": "srank1", "text": "S RANK x1", "key": "s_ranks", "target": 1, "reward": 100},
+	{"id": "runs3", "text": "CLEAR x3", "key": "runs", "target": 3, "reward": 50},
 ]
+const BGM_NAMES := ["PLATFORM", "VIADUCT", "MARKET", "HARBOR", "SLOPE", "ATELIER", "BAMBOO", "TERRACE", "FOG", "TERMINUS", "HOSHI", "DASH", "HIT", "RYU"]
 const INK := TrackView.INK
 const PAPER := TrackView.PAPER
 const MINT := TrackView.MINT
@@ -230,6 +231,7 @@ var result_overlay: Control
 var result_title: Label
 var result_rank: Label
 var result_score_big: Label
+var result_reward: Label
 var result_metrics: Label
 var result_learning: Label
 var result_record: Label
@@ -243,6 +245,9 @@ var haptics_button: Button
 var settings_motion_button: Button
 var settings_sliders: Array[HSlider] = []
 var settings_return: Control
+var bgm_button: Button
+var bgm_override := -1
+var title_buttons: Array[Button] = []
 var next_button: Button
 var retry_button: Button
 var result_home: Button
@@ -284,6 +289,7 @@ func _ready() -> void:
 	sfx_offset_db = float(records.get_value("settings", "sfx_db", 0.0))
 	muted = bool(records.get_value("settings", "muted", false))
 	haptics_enabled = bool(records.get_value("settings", "haptics", true))
+	bgm_override = clampi(int(records.get_value("settings", "bgm_index", -1)), -1, BGM_NAMES.size() - 1)
 	_load_mastery()
 	_load_daily()
 	track = TrackView.new()
@@ -408,7 +414,7 @@ func _build_title() -> void:
 	title_wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_fill(title_wash, title_screen)
 	title_copy = _box(title_screen, 12)
-	var eyebrow := _label(title_copy, "KANA RUN · 聽音跑酷", 38, MINT)
+	var eyebrow := _label(title_copy, "KANA RUN", 38, MINT)
 	eyebrow.add_theme_constant_override("shadow_offset_x", 3)
 	eyebrow.add_theme_constant_override("shadow_offset_y", 3)
 	eyebrow.add_theme_color_override("font_shadow_color", Color(INK, 0.75))
@@ -416,24 +422,28 @@ func _build_title() -> void:
 	game_title.add_theme_constant_override("shadow_offset_x", 5)
 	game_title.add_theme_constant_override("shadow_offset_y", 5)
 	game_title.add_theme_color_override("font_shadow_color", Color(INK, 0.85))
-	var tagline := _label(title_copy, "聽音 · 換線 · 穿過正確閘門", 34)
+	var tagline := _label(title_copy, "LISTEN · MOVE · MATCH", 34)
 	tagline.add_theme_constant_override("shadow_offset_x", 3)
 	tagline.add_theme_constant_override("shadow_offset_y", 3)
 	tagline.add_theme_color_override("font_shadow_color", Color(INK, 0.75))
 	title_actions = _box(title_screen)
 	if playtest == null:
-		quick_button = _button(title_actions, "快線   あ行・20 題", _start_run.bind(0, true), true)
-	var training := "出發   あ行・夜櫻月台" if playtest != null else "練跑   あ行・60 題"
+		quick_button = _button(title_actions, "QUICK · あ行 20", _start_run.bind(0, true), true)
+		title_buttons.append(quick_button)
+	var training := "START · あ行" if playtest != null else "TRAINING · あ行 60"
 	start_button = _button(title_actions, training, _start_run.bind(0), playtest != null)
+	title_buttons.append(start_button)
 	next_choices = HBoxContainer.new()
 	next_choices.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_actions.add_child(next_choices)
-	var continuation := "續跑   か行・虹橋入口" if playtest != null else "練跑   か行"
+	var continuation := "か行" if playtest != null else "TRAINING · か行"
 	open_next_button = _button(next_choices, continuation, _start_run.bind(1))
 	open_next_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_buttons.append(open_next_button)
 	if playtest == null:
 		open_quick_next_button = _button(next_choices, "", func(): _start_run(_unlocked_quick(), true))
 		open_quick_next_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title_buttons.append(open_quick_next_button)
 	station_row = HBoxContainer.new()
 	station_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	station_row.add_theme_constant_override("separation", 8)
@@ -441,13 +451,15 @@ func _build_title() -> void:
 	for station in BASIC_STATIONS:
 		var chip := _button(station_row, ROUTE_KANA[station].left(1), _start_run.bind(station, true))
 		station_chips.append(chip)
-	station_row.visible = playtest == null
-	hub_button = _button(title_actions, "修煉總覽 · 課程／任務／商店", func(): _open_curriculum(hub_button))
+	station_row.visible = false
+	hub_button = _button(title_actions, "CURRICULUM", func(): _open_curriculum(hub_button))
 	hub_button.visible = playtest == null
+	title_buttons.append(hub_button)
 	title_best_label = _label(title_actions, "", 27, AMBER)
-	title_settings_button = _button(title_actions, "設定 · 音量／震動／動態", func(): _open_settings(title_settings_button))
+	title_settings_button = _button(title_actions, "SETTINGS", func(): _open_settings(title_settings_button))
 	title_settings_button.visible = playtest == null
-	_label(title_actions, "← → 換線   E 重聽   空白鍵提速\n手把方向鍵／搖桿或直接點跑道", 28, FAINT)
+	title_buttons.append(title_settings_button)
+	_label(title_actions, "← → MOVE · E REPLAY · SPACE BOOST", 25, FAINT)
 	if playtest != null:
 		_label(title_actions, "試玩版 · 答題紀錄只存在此裝置", 27, FAINT)
 		playtest_link = _button(title_actions, "匯出上次試玩紀錄", _export_playtest)
@@ -565,33 +577,38 @@ func _build_menus() -> void:
 	var bundle := _overlay()
 	pause_overlay = bundle[0]
 	var pause_box: VBoxContainer = bundle[1]
-	_label(pause_box, "跑步暫停", 60)
-	resume_button = _button(pause_box, "繼續跑", _resume, true)
-	_button(pause_box, "重跑這一站", _retry_run)
+	_label(pause_box, "PAUSE", 60)
+	resume_button = _button(pause_box, "RESUME", _resume, true)
+	_button(pause_box, "RETRY", _retry_run)
 	var pause_settings: Button
-	pause_settings = _button(pause_box, "設定 · 音量／震動", func(): _open_settings(pause_settings))
+	pause_settings = _button(pause_box, "SETTINGS", func(): _open_settings(pause_settings))
 	pause_settings.visible = playtest == null
 	motion_button = _button(pause_box, "", _toggle_motion)
-	_button(pause_box, "回主畫面", _show_title)
+	_button(pause_box, "HOME", _show_title)
 	if playtest != null:
 		_button(pause_box, "匯出試玩紀錄", _export_playtest)
 		_label(pause_box, "試玩紀錄可在主畫面再次匯出", 26, FAINT)
 	bundle = _overlay()
 	result_overlay = bundle[0]
 	var content: VBoxContainer = bundle[1]
-	result_title = _label(content, "", 59)
+	content.add_theme_constant_override("separation", 6)
+	result_title = _label(content, "", 46)
 	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_rank = _label(content, "", 120, AMBER)
+	result_rank = _label(content, "", 104, AMBER)
 	result_rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_score_big = _label(content, "0", 50)
 	result_score_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_record = _label(content, "", 34, AMBER)
+	result_record = _label(content, "", 32, AMBER)
 	result_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_metrics = _label(content, "", 37)
-	result_learning = _label(content, "", 31, MINT)
+	result_reward = _label(content, "", 32, AMBER)
+	result_reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_metrics = _label(content, "", 33)
+	result_metrics.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_learning = _label(content, "", 30, MINT)
+	result_learning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	next_button = _button(content, "", func(): _start_run(route.route_id + 1, route.quick, route.romaji_mode), true)
-	retry_button = _button(content, "同路線再跑一次", _retry_run)
-	result_home = _button(content, "回主畫面", _show_title)
+	retry_button = _button(content, "RETRY", _retry_run)
+	result_home = _button(content, "HOME", _show_title)
 	if playtest != null:
 		_button(content, "匯出試玩紀錄", _export_playtest)
 	_update_motion_text()
@@ -699,7 +716,7 @@ func _check_daily_missions() -> Array[String]:
 		if int(daily.get(mission.key, 0)) >= int(mission.target):
 			rewarded.append(mission.id)
 			_add_coins(int(mission.reward))
-			lines.append("今日任務完成：%s +%d 幣" % [mission.text, int(mission.reward)])
+			lines.append("MISSION %s · +%d" % [mission.text, int(mission.reward)])
 	daily.rewarded = rewarded
 	return lines
 
@@ -731,7 +748,7 @@ func _check_achievements() -> Array[String]:
 		if not unlocked.has(def.id) and _achievement_met(def.id):
 			unlocked.append(def.id)
 			_add_coins(50)
-			lines.append("成就解鎖：%s +" % def.name + "50 幣")
+			lines.append("ACH %s · +50 COIN" % def.name)
 	if playtest == null:
 		records.set_value("achievements", "data", JSON.stringify(unlocked))
 	return lines
@@ -758,7 +775,7 @@ func _build_settings() -> void:
 	var bundle := _overlay()
 	settings_overlay = bundle[0]
 	var box: VBoxContainer = bundle[1]
-	_label(box, "設定", 60)
+	_label(box, "SETTINGS", 54)
 	music_value_label = _label(box, "", 32, MINT)
 	music_slider = _slider(box, -12.0, 6.0, music_offset_db)
 	music_slider.value_changed.connect(func(v: float):
@@ -782,10 +799,12 @@ func _build_settings() -> void:
 		if haptics_enabled:
 			_buzz(40))
 	settings_motion_button = _button(box, "", _toggle_motion)
-	_button(box, "返回", _close_settings, true)
+	bgm_button = _button(box, "", _cycle_bgm)
+	_button(box, "BACK", _close_settings, true)
 	settings_overlay.hide()
 	_sync_settings_labels()
 	_update_motion_text()
+	_apply_bgm_text()
 
 func _open_settings(return_to: Control) -> void:
 	settings_return = return_to
@@ -805,7 +824,7 @@ func _build_curriculum() -> void:
 	var bundle := _overlay()
 	curriculum_overlay = bundle[0]
 	var box: VBoxContainer = bundle[1]
-	_label(box, "修煉總覽", 54)
+	_label(box, "CURRICULUM", 54)
 	curriculum_stats_label = _label(box, "", 29, AMBER)
 	var tier_row := HBoxContainer.new()
 	tier_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -829,11 +848,11 @@ func _build_curriculum() -> void:
 	special_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	special_row.add_theme_constant_override("separation", 8)
 	box.add_child(special_row)
-	romaji_button = _button(special_row, "羅馬音拼讀", func(): _start_run(mini(_unlocked_quick(), 9), true, true))
-	endless_button = _button(special_row, "無盡快線", func(): _start_run(_unlocked_quick(), true, false, true))
-	weak_button = _button(special_row, "弱點急行軍", func(): _start_run(_weakest_station(), true))
+	romaji_button = _button(special_row, "ROMAJI", func(): _start_run(mini(_unlocked_quick(), 9), true, true))
+	endless_button = _button(special_row, "ENDLESS", func(): _start_run(_unlocked_quick(), true, false, true))
+	weak_button = _button(special_row, "WEAKNESS", func(): _start_run(_weakest_station(), true))
 	mission_label = _label(box, "", 27, MINT)
-	_label(box, "跑者光環商店", 32, AMBER)
+	_label(box, "AURA SHOP", 32, AMBER)
 	var shop_row := HBoxContainer.new()
 	shop_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shop_row.add_theme_constant_override("separation", 8)
@@ -841,7 +860,7 @@ func _build_curriculum() -> void:
 	for i in AURAS.size():
 		var shop_button := _button(shop_row, "", _buy_or_equip_aura.bind(i))
 		shop_buttons.append(shop_button)
-	_button(box, "返回", _close_curriculum, true)
+	_button(box, "BACK", _close_curriculum, true)
 	curriculum_overlay.hide()
 
 func _select_tier(tier: int) -> void:
@@ -859,18 +878,18 @@ func _open_curriculum(return_to: Control) -> void:
 	_load_daily()
 	_select_tier(curriculum_tier)
 	var xp := _stat("xp")
-	curriculum_stats_label.text = "Lv.%d · 經驗 %d · 金幣 %d · 連續挑戰 %d 天 · 今日站 %s" % [
+	curriculum_stats_label.text = "Lv.%d · EXP %d · COIN %d · STREAK %d · DAILY %s" % [
 		_level_for_xp(xp), xp, _coins(), _stat("daily_streak"), ROUTE_KANA[_today_station()]]
-	var mission_lines: Array[String] = ["今日任務"]
+	var mission_lines: Array[String] = ["DAILY MISSIONS"]
 	for mission in _missions_for_today():
 		var progress := int(daily.get(mission.key, 0))
-		var state := "完成" if progress >= int(mission.target) else "進度 %d/%d" % [progress, int(mission.target)]
-		mission_lines.append("%s：%s（獎勵 %d 幣）" % [mission.text, state, int(mission.reward)])
+		var state := "OK" if progress >= int(mission.target) else "%d/%d" % [progress, int(mission.target)]
+		mission_lines.append("%s  %s · +%d" % [mission.text, state, int(mission.reward)])
 	mission_label.text = "\n".join(mission_lines)
 	for i in shop_buttons.size():
 		var owned := bool(records.get_value("shop", "owned_%d" % i, i == 0))
 		var equipped := int(records.get_value("shop", "aura_index", 0)) == i
-		shop_buttons[i].text = "裝備中" if equipped else ("%s 持有" % AURAS[i].name if owned else "%s %d幣" % [AURAS[i].name, int(AURAS[i].cost)])
+		shop_buttons[i].text = AURAS[i].name if equipped else (AURAS[i].name if owned else "%s %d" % [AURAS[i].name, int(AURAS[i].cost)])
 		shop_buttons[i].disabled = equipped
 
 func _close_curriculum() -> void:
@@ -933,9 +952,9 @@ func _apply_mute() -> void:
 	if AudioServer.get_bus_count() > 0:
 		AudioServer.set_bus_mute(0, muted)
 	if mute_button != null:
-		mute_button.text = "靜音 · 開" if muted else "靜音 · 關"
+		mute_button.text = "MUTE · ON" if muted else "MUTE · OFF"
 	if haptics_button != null:
-		haptics_button.text = "震動回饋 · 開" if haptics_enabled else "震動回饋 · 關"
+		haptics_button.text = "VIBRATION · ON" if haptics_enabled else "VIBRATION · OFF"
 
 func _buzz(ms: int) -> void:
 	if haptics_enabled:
@@ -949,13 +968,47 @@ func _save_settings() -> void:
 	records.set_value("settings", "muted", muted)
 	records.set_value("settings", "haptics", haptics_enabled)
 	records.set_value("settings", "reduced_motion", reduced_motion)
+	records.set_value("settings", "bgm_index", bgm_override)
 	records.save(records_path)
+
+func _bgm_stream(section: int) -> AudioStream:
+	if bgm_override >= 0:
+		var all_tracks: Array = QUICK_MUSIC + MUSIC
+		return all_tracks[bgm_override]
+	if route.quick or state == State.TITLE:
+		var station := _unlocked_quick() if state == State.TITLE else route.route_id
+		return QUICK_MUSIC[station % QUICK_MUSIC.size()]
+	return MUSIC[clampi(section, 0, MUSIC.size() - 1)]
+
+func _apply_bgm_text() -> void:
+	if bgm_button != null:
+		bgm_button.text = "BGM · AUTO" if bgm_override < 0 else "BGM · %02d %s" % [bgm_override + 1, BGM_NAMES[bgm_override]]
+
+func _cycle_bgm() -> void:
+	bgm_override += 1
+	if bgm_override >= BGM_NAMES.size():
+		bgm_override = -1
+	_apply_bgm_text()
+	_save_settings()
+	if music == null:
+		return
+	var was_playing := music.playing or music.stream_paused
+	var section := 0
+	if not route.gates.is_empty() and not route.finished:
+		section = int(route.current().get("section", 0))
+	var backing := _bgm_stream(section).duplicate() as AudioStreamOggVorbis
+	backing.loop = true
+	music.stream = backing
+	music.pitch_scale = 1.0
+	if was_playing:
+		music.play()
+		music.stream_paused = state == State.PAUSED
 
 func _sync_settings_labels() -> void:
 	if music_value_label != null:
-		music_value_label.text = "音樂音量  %+d dB" % int(round(music_offset_db))
+		music_value_label.text = "MUSIC  %+d dB" % int(round(music_offset_db))
 	if sfx_value_label != null:
-		sfx_value_label.text = "效果音量  %+d dB" % int(round(sfx_offset_db))
+		sfx_value_label.text = "SFX  %+d dB" % int(round(sfx_offset_db))
 	_apply_mute()
 
 func _rect(control: Control, left: float, top: float, right: float, bottom: float) -> void:
@@ -1005,7 +1058,7 @@ func _layout() -> void:
 	if curriculum_scroll != null:
 		var tier_count := int(TIER_RANGES[curriculum_tier][1]) - int(TIER_RANGES[curriculum_tier][0])
 		var tier_rows := ceili(float(tier_count) / 5.0)
-		curriculum_scroll.custom_minimum_size.y = touch_h * float(tier_rows) + s * 44.0
+		curriculum_scroll.custom_minimum_size.y = touch_h * float(tier_rows) + s * 72.0
 	for shop_button in shop_buttons:
 		shop_button.custom_minimum_size.y = touch_h * 0.72
 		shop_button.add_theme_font_size_override("font_size", maxi(12, roundi(25.0 * s)))
@@ -1020,14 +1073,14 @@ func _layout() -> void:
 	texture.gradient = gradient
 	title_wash.texture = texture
 	var poster_right := minf(right, left + s * 710.0) if wide else right
-	_rect(title_copy, left, top + s * 102.0, poster_right, top)
-	var title_rows := 2.0
-	if playtest == null:
-		title_rows += 1.0 + 0.62 + 1.0 + 0.8
-	else:
-		title_rows += 1.0
-	var title_height := touch_h * title_rows + s * 230.0 + (touch_h if playtest != null else 0.0)
-	_rect(title_actions, left, bottom - title_height, poster_right, bottom)
+	_rect(title_copy, left, top + s * 28.0, poster_right, top + s * 300.0)
+	for title_button in title_buttons:
+		if is_instance_valid(title_button):
+			title_button.custom_minimum_size.y = touch_h * 0.62
+			title_button.add_theme_font_size_override("font_size", maxi(13, roundi(31.0 * s)))
+	var title_height := touch_h * 3.1 + s * 76.0 + 84.0 if playtest == null else touch_h * 1.9 + s * 96.0
+	var actions_top := maxf(bottom - title_height, top + s * 334.0)
+	_rect(title_actions, left, actions_top, poster_right, bottom)
 	_rect(headline, left, top, minf(left + s * 464.0, right - s * 212.0), top)
 	_rect(pause_button, right - s * 176.0, top, right, top + touch_h)
 	var cue_w := minf(right - left, s * 770.0)
@@ -1088,7 +1141,7 @@ func _show_title() -> void:
 	var unlocked := _unlocked_quick()
 	next_choices.visible = records.has_section_key("best", "route_0") or unlocked > 0
 	if quick_button != null:
-		open_quick_next_button.text = "快線   " + ROUTE_KANA[unlocked]
+		open_quick_next_button.text = "QUICK · " + ROUTE_KANA[unlocked]
 		quick_button.grab_focus()
 	else:
 		start_button.grab_focus()
@@ -1100,10 +1153,8 @@ func _show_title() -> void:
 				total += best
 			if station < station_chips.size():
 				station_chips[station].disabled = not _quick_unlocked(station)
-		var today_text := "今日快線 %s" % ROUTE_KANA[_today_station()]
-		var progress_text := "Lv.%d · 金幣 %d · 最佳合計 %d 分" % [_level_for_xp(_stat("xp")), _coins(), total] if total > 0 else "Lv.%d · 從あ行出發" % _level_for_xp(_stat("xp"))
-		title_best_label.text = "%s · %s" % [today_text, progress_text]
-		var title_music := QUICK_MUSIC[unlocked % QUICK_MUSIC.size()].duplicate() as AudioStreamOggVorbis
+		title_best_label.text = "Lv.%d · COIN %d · BEST %d · DAILY %s" % [_level_for_xp(_stat("xp")), _coins(), total, ROUTE_KANA[_today_station()].left(1)] if total > 0 else "Lv.%d · COIN %d · DAILY %s" % [_level_for_xp(_stat("xp")), _coins(), ROUTE_KANA[_today_station()].left(1)]
+		var title_music := _bgm_stream(0).duplicate() as AudioStreamOggVorbis
 		title_music.loop = true
 		music.stream = title_music
 		music.pitch_scale = 1.0
@@ -1148,7 +1199,7 @@ func _start_run(route_id: int, quick := false, romaji := false, endless := false
 	_update_hud()
 	wind.play()
 	_play_sfx(READY_TICK, -16.0, 1.5)
-	var mode_text := "無盡快線" if route.endless else ("羅馬音拼讀" if route.romaji_mode else ("快線" if route.quick else "練跑"))
+	var mode_text := " ENDLESS" if route.endless else (" ROMAJI" if route.romaji_mode else (" QUICK" if route.quick else " TRAINING"))
 	_show_banner(ROUTE_NAMES[route.route_id] + mode_text, AMBER)
 
 func _retry_run() -> void:
@@ -1189,7 +1240,7 @@ func _toggle_motion() -> void:
 	_update_motion_text()
 
 func _update_motion_text() -> void:
-	var text := "減少動態 · 開" if reduced_motion else "減少動態 · 關"
+	var text := "REDUCED MOTION · ON" if reduced_motion else "REDUCED MOTION · OFF"
 	if motion_button != null:
 		motion_button.text = text
 	if settings_motion_button != null:
@@ -1221,14 +1272,11 @@ func _section_changed(section: int) -> void:
 		playtest.section(section, route.elapsed)
 	for i in 4:
 		rail.get_child(i).color = TrackView.PHASE_COLORS[section] if i <= section else Color("3a535c")
-	if route.quick:
-		if section != 0:
-			return
-		var backing := QUICK_MUSIC[route.route_id % QUICK_MUSIC.size()].duplicate() as AudioStreamOggVorbis
-		backing.loop = true
-		music.stream = backing
-	else:
-		music.stream = MUSIC[section]
+	if (route.quick or bgm_override >= 0) and section != 0:
+		return
+	var backing := _bgm_stream(section).duplicate() as AudioStreamOggVorbis
+	backing.loop = true
+	music.stream = backing
 	music.pitch_scale = 1.0
 	music.volume_db = -28.0 + music_offset_db
 	music.play()
@@ -1433,7 +1481,7 @@ func _finish_run() -> void:
 		var reveal := create_tween().tween_property(result_overlay, "modulate:a", 1.0, 0.27 if route.quick else 0.48)
 		reveal.set_delay(0.19 if route.quick else 0.26)
 	var was_today_station := route.quick and not route.endless and not route.romaji_mode and route.route_id == _today_station()
-	result_title.text = ("無盡結束 · 第 %d 題" % route.first_total) if route.endless else "抵達 " + ROUTE_NAMES[route.route_id]
+	result_title.text = ("ENDLESS · %d" % route.first_total) if route.endless else ROUTE_NAMES[route.route_id]
 	var ratio := (float(route.first_correct) / maxf(1.0, float(route.first_total))) if route.endless else float(route.correct) / maxf(1.0, float(route.gates.size()))
 	var rank := "S" if ratio >= 1.0 else ("A" if ratio >= 0.9 else "B")
 	result_rank.text = rank
@@ -1467,7 +1515,7 @@ func _finish_run() -> void:
 	_add_stat("xp", xp_gain)
 	if _level_for_xp(_stat("xp")) > old_level:
 		_add_coins(100)
-		reward_lines.append("升級 Lv.%d！+100 幣" % _level_for_xp(_stat("xp")))
+		reward_lines.append("LV UP %d · +100" % _level_for_xp(_stat("xp")))
 	if was_today_station and str(daily.get("daily_done", "")) != _today_string():
 		var last_daily := str(records.get_value("stats", "last_daily", ""))
 		var streak := _stat("daily_streak") + 1 if last_daily == _today_string(1) else 1
@@ -1475,33 +1523,32 @@ func _finish_run() -> void:
 		records.set_value("stats", "daily_streak", streak)
 		daily.daily_done = _today_string()
 		_add_coins(150)
-		reward_lines.append("今日挑戰完成 +150 幣 · 連續 %d 天" % streak)
+		reward_lines.append("DAILY +150 COIN · STREAK %d" % streak)
 	reward_lines.append_array(_check_daily_missions())
 	reward_lines.append_array(_check_achievements())
 	_save_mastery()
 	_save_daily()
 	var saved := playtest != null or records.save(records_path) == OK
-	result_record.text = ("新紀錄   %d 分" if route.score > old else "個人最佳  %d 分") % now_best
-	result_record.text += "\n獲得 %d 金幣 · 經驗 +%d" % [coins_earned, xp_gain]
+	result_record.text = ("NEW BEST %d" if route.score > old else "BEST %d") % now_best
+	result_reward.text = "+%d COIN · EXP +%d" % [coins_earned, xp_gain]
 	if not saved:
-		result_record.text += "  ·  未存檔"
+		result_record.text += " · !SAVE"
 	var whole_s := int(route.elapsed)
 	@warning_ignore("integer_division")
 	var minutes := whole_s / 60
 	var accuracy := int(round(100.0 * float(route.first_correct) / maxf(1.0, float(route.first_total))))
-	result_metrics.text = "%d 分   %d:%02d\n初答正確 %d / %d (%d%%)   最長 %d 連擊\n完美切換 %d   快線命中 %d   錯過 %d" % [
-		route.score, minutes, whole_s % 60, route.first_correct, route.first_total, accuracy, route.best_combo,
-		route.perfects, route.sprint_hits, route.wrong + route.missed,
+	result_metrics.text = "ACC %d%% · COMBO %d · PERFECT %d\n%d:%02d · MISS %d · SPRINT %d" % [
+		accuracy, route.best_combo, route.perfects,
+		minutes, whole_s % 60, route.wrong + route.missed, route.sprint_hits,
 	]
-	result_metrics.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var remaining := route.mistakes.keys().filter(func(k): return not route.recovered.has(k))
 	result_learning.text = ""
 	if not route.recovered.is_empty():
-		result_learning.text = "重新認出   " + "  ".join(route.recovered.keys())
+		result_learning.text = "OK " + " ".join(route.recovered.keys())
 	if not remaining.is_empty():
 		if not result_learning.text.is_empty():
 			result_learning.text += "\n"
-		result_learning.text += "下次留意   " + "  ".join(remaining)
+		result_learning.text += "X " + " ".join(remaining)
 	for line in reward_lines:
 		if not result_learning.text.is_empty():
 			result_learning.text += "\n"
@@ -1510,7 +1557,7 @@ func _finish_run() -> void:
 	var next_limit := 10 if route.romaji_mode else (ROUTE_KANA.size() if route.quick else Route.LENGTHS.size())
 	next_button.visible = not route.endless and route.route_id + 1 < next_limit
 	if next_button.visible:
-		next_button.text = "下一站   %s羅馬音" % ROUTE_KANA[route.route_id + 1] if route.romaji_mode else ("下一站   %s快線" % ROUTE_KANA[route.route_id + 1] if route.quick else "下一站   か行・虹橋入口")
+		next_button.text = "%s ROMAJI" % ROUTE_KANA[route.route_id + 1] if route.romaji_mode else ("%s QUICK" % ROUTE_KANA[route.route_id + 1] if route.quick else "か行")
 	(next_button if next_button.visible else retry_button).grab_focus()
 
 func _stop_playtest_attempt() -> void:

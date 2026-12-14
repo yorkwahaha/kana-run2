@@ -247,6 +247,19 @@ func check_quick_journey() -> void:
 	game.music_slider.value = 3.0
 	check(is_equal_approx(game.music_offset_db, 3.0), "music slider applies its decibel offset live")
 	game.music_slider.value = 0.0
+	while game.bgm_override != -1:
+		game._cycle_bgm()
+	await process_frame
+	await process_frame
+	click(game.bgm_button)
+	await process_frame
+	await process_frame
+	check(game.bgm_override == 0 and game.bgm_button.text.contains("BGM"),
+		"settings cycle the BGM track override")
+	for _i in game.BGM_NAMES.size():
+		game._cycle_bgm()
+	check(game.bgm_override == -1 and game.bgm_button.text.contains("AUTO"),
+		"BGM cycle wraps back to the automatic station track")
 	key(KEY_ESCAPE, true)
 	key(KEY_ESCAPE, false)
 	check(not game.settings_overlay.visible, "Escape closes settings without leaving the title")
